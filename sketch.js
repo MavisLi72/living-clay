@@ -543,11 +543,8 @@ function drawClay() {
   ctx.fill();
   const reference = surfaceTexture === 'Cloud' || surfaceTexture === 'Water';
   if (reference) drawReferenceSurface(ctx, b, surfaceTexture);
+  else if (surfaceTexture !== 'Clay') drawClayTexture(ctx, b, surfaceTexture);
   drawGlazes(ctx);
-  if (!reference && surfaceTexture !== 'Clay') {
-    traceClay(ctx);
-    drawClayTexture(ctx, b, surfaceTexture);
-  }
   if (moistureLoss && potteryStage === 'shape') {
     traceClay(ctx);
     drawDryClay(ctx, b);
