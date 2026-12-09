@@ -1,0 +1,294 @@
+const dryDelay = 25000;
+const dryDuration = 75000;
+let moistureLoss = 0;
+let lastKneadAt = 0;
+let lastMoistureFrame = 0;
+let waterDrag = null;
+let speech = null;
+let lastClayLine = -Infinity;
+let soundContext;
+let soundNoise;
+let lastTouchSound = -Infinity;
+
+function clearMoisture(loss = 0) {
+  moistureLoss = loss;
+  lastKneadAt = lastMoistureFrame = millis();
+  waterDrag = null;
+  updateSoftness();
+}
+
+function updateSoftness() {
+  softness =
+    constrain(0.15 + interaction * 0.00065, 0.15, 1) * (1 - moistureLoss);
+}
+
+function clayIsDry() {
+  return potteryStage === 'shape' && moistureLoss >= 1;
+}
+
+function updateMoisture() {
+  const now = millis();
+  const dryingTime = now - Math.max(lastMoistureFrame, lastKneadAt + dryDelay);
+  lastMoistureFrame = now;
+  if (
+    finished ||
+    lesson ||
+    throwState ||
+    potteryStage !== 'shape' ||
+    dryingTime <= 0 ||
+    moistureLoss >= 1
+  )
+    return;
+  moistureLoss = Math.min(1, moistureLoss + dryingTime / dryDuration);
+  updateSoftness();
+  if (!clayIsDry()) return;
+  releaseStudioInput();
+  speakClay('I’m dry. A little water?');
+  setStatus('Drag the water drop onto the clay to soften it.');
+}
+
+function waterHome() {
+  const { cx } = bounds();
+  const preferred =
+    clayX + cx < width / 2 ? [width - 166, 166] : [166, width - 166];
+  const choices = preferred.flatMap((x) =>
+    [145, 355, 455].map((y) => ({ x, y })),
+  );
+  return (
+    choices.find(
+      ({ x, y }) =>
+        !pointerOnClay(x - clayX, y - clayY) && findGrab(x, y, 38) === null,
+    ) || choices[0]
+  );
+}
+
+function startWaterDrag(x, y, source, hand) {
+  const home = waterHome();
+  if (Math.hypot(x - home.x, y - home.y) <= 49)
+    waterDrag = { x, y, startX: x, startY: y, source, hand };
+}
+
+function carryWater(x, y) {
+  waterDrag.x = x;
+  waterDrag.y = y;
+  if (Math.hypot(x - waterDrag.startX, y - waterDrag.startY) < 18) return;
+  if (!pointerOnClay(x - clayX, y - clayY) && findGrab(x, y, 15) === null)
+    return;
+  activeEdit = null;
+  recordEdit('water');
+  activeEdit = null;
+  clearMoisture();
+  handStates.clear();
+  speakClay('Ah, much better!');
+  setStatus('Soft again. Keep shaping.');
+}
+
+function trackWaterHands() {
+  if (waterDrag?.source === 'mouse') return;
+  const hand = waterDrag
+    ? hands.find((h) => h.handedness === waterDrag.hand)
+    : hands[0];
+  if (!hand || pinchRatio(hand) >= (waterDrag ? 0.48 : 0.34)) {
+    waterDrag = null;
+    return;
+  }
+  const thumb = mapFinger(hand.keypoints[4]);
+  const tip = mapFinger(hand.keypoints[8]);
+  const x = (tip.x + thumb.x) / 2;
+  const y = (tip.y + thumb.y) / 2;
+  if (waterDrag) carryWater(x, y);
+  else startWaterDrag(x, y, 'hand', hand.handedness);
+}
+
+function drawWaterDrop() {
+  const { x, y } = waterDrag || waterHome();
+  push();
+  translate(x, y);
+  stroke('#508b9e');
+  strokeWeight(2);
+  fill('#9bd6e2');
+  beginShape();
+  vertex(0, -25);
+  bezierVertex(6, -13, 22, -1, 22, 11);
+  bezierVertex(22, 37, -22, 37, -22, 11);
+  bezierVertex(-22, -1, -6, -13, 0, -25);
+  endShape(CLOSE);
+  noStroke();
+  fill('#f0ffff');
+  ellipse(-8, 7, 5, 13);
+  if (!waterDrag) {
+    fill('#4b6971');
+    textAlign(CENTER, CENTER);
+    textSize(15);
+    text('Water', 0, 44);
+  }
+  pop();
+}
+
+function drawDryClay(ctx, box) {
+  if (!moistureLoss || potteryStage !== 'shape') return;
+  ctx.save();
+  ctx.clip();
+  ctx.globalAlpha = moistureLoss * 0.33;
+  ctx.fillStyle = '#e1d4be';
+  ctx.fillRect(box.minX, box.minY, box.w, box.h);
+  if (moistureLoss > 0.65) {
+    ctx.globalAlpha = (moistureLoss - 0.65) * 1.9;
+    ctx.strokeStyle = '#685444';
+    ctx.lineWidth = 1.6;
+    const cracks = [
+      [0.2, 0.24, 0.28, 0.31, 0.26, 0.41, 0.33, 0.48],
+      [0.64, 0.14, 0.62, 0.26, 0.69, 0.35, 0.65, 0.47],
+      [0.4, 0.83, 0.47, 0.7, 0.57, 0.72, 0.63, 0.62],
+    ];
+    for (const path of cracks) {
+      ctx.beginPath();
+      for (let i = 0; i < path.length; i += 2) {
+        ctx[i ? 'lineTo' : 'moveTo'](
+          box.minX + box.w * path[i],
+          box.minY + box.h * path[i + 1],
+        );
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function speakClay(line) {
+  speech = { line, at: millis() };
+  document.getElementById('clay-speech').textContent = line;
+}
+
+function respondToKnead() {
+  if (lesson) return;
+  const now = millis();
+  if (now - lastClayLine < 4600) return;
+  lastClayLine = now;
+  const lines = messages[Math.max(0, dialogueLevel)];
+  speakClay(lines[dialogueIndex++ % lines.length]);
+}
+
+function drawSpeechBubble() {
+  const fired = potteryStage === 'fired';
+  if (
+    !fired &&
+    (!speech ||
+      millis() - speech.at > 3600 ||
+      lesson ||
+      throwState ||
+      potteryStage !== 'shape')
+  )
+    return;
+  const line = fired
+    ? firedDanceTime() < 4150
+      ? 'Hi, friend!'
+      : 'We made this!'
+    : speech.line;
+  const box = bounds();
+  push();
+  textFont('Georgia');
+  textSize(17);
+  const lines = [''];
+  for (const word of line.split(' ')) {
+    const i = lines.length - 1;
+    const next = lines[i] ? lines[i] + ' ' + word : word;
+    if (lines[i] && textWidth(next) > 220) lines.push(word);
+    else lines[i] = next;
+  }
+  const w = Math.max(112, ...lines.map((line) => textWidth(line) + 30));
+  const boxHeight = 24 + 20 * lines.length;
+  const x = constrain(clayX + box.cx, w / 2 + 12, width - w / 2 - 12);
+  const above = clayY + box.minY;
+  const y =
+    above > 88
+      ? above - boxHeight - 14
+      : constrain(clayY + box.cy - 65, 22, height - 206);
+  const age = fired ? 250 : millis() - speech.at;
+  const nudge = calmMotion.matches ? 0 : 8 * (1 - constrain(age / 175, 0, 1));
+  translate(x, y + nudge);
+  stroke('#d2bfaa');
+  strokeWeight(1);
+  fill('#fff9ed');
+  rect(-w / 2, 0, w, boxHeight, 12);
+  noStroke();
+  triangle(-8, boxHeight - 2, 8, boxHeight - 2, 0, boxHeight + 9);
+  fill('#54443a');
+  textAlign(CENTER, CENTER);
+  for (const [i, row] of lines.entries()) text(row, 0, 22 + i * 20);
+  pop();
+}
+
+function setupTouchSounds() {
+  const button = document.getElementById('touch-sound');
+  button.onclick = async () => {
+    if (button.getAttribute('aria-pressed') === 'true') {
+      button.setAttribute('aria-pressed', 'false');
+      button.textContent = 'Touch sounds off';
+      return;
+    }
+    try {
+      soundContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      await soundContext.resume();
+      button.setAttribute('aria-pressed', 'true');
+      button.textContent = 'Touch sounds on';
+      playTouchSound();
+    } catch {
+      button.textContent = 'Touch sounds unavailable';
+    }
+  };
+}
+
+function playTouchSound() {
+  if (
+    !soundContext ||
+    document.getElementById('touch-sound').getAttribute('aria-pressed') !==
+      'true' ||
+    millis() - lastTouchSound < 220
+  )
+    return;
+  lastTouchSound = millis();
+  const [pitch, cutoff, length, amount] = {
+    Clay: [96, 260, 0.13, 0.7],
+    Bread: [130, 1050, 0.11, 1],
+    Sponge: [170, 690, 0.17, 0.75],
+    Glass: [740, 2200, 0.15, 0.13],
+    Wood: [219, 540, 0.09, 0.48],
+    Water: [355, 1200, 0.19, 0.3],
+    Cloud: [187, 500, 0.22, 0.52],
+  }[surfaceTexture];
+  const now = soundContext.currentTime;
+  const tone = soundContext.createOscillator();
+  const filter = soundContext.createBiquadFilter();
+  const envelope = soundContext.createGain();
+  const noiseMix = soundContext.createGain();
+  if (!soundNoise) {
+    soundNoise = soundContext.createBuffer(
+      1,
+      Math.ceil(soundContext.sampleRate * 0.24),
+      soundContext.sampleRate,
+    );
+    const data = soundNoise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const noise = soundContext.createBufferSource();
+  noise.buffer = soundNoise;
+  noiseMix.gain.value = amount;
+  filter.frequency.value = cutoff;
+  tone.type = surfaceTexture === 'Glass' ? 'sine' : 'triangle';
+  tone.frequency.setValueAtTime(pitch, now);
+  tone.frequency.exponentialRampToValueAtTime(
+    pitch * (surfaceTexture === 'Water' ? 1.5 : 0.7),
+    now + length,
+  );
+  envelope.gain.setValueAtTime(0.001, now);
+  envelope.gain.linearRampToValueAtTime(0.035, now + 0.017);
+  envelope.gain.exponentialRampToValueAtTime(0.001, now + length);
+  tone.connect(filter);
+  noise.connect(noiseMix).connect(filter);
+  filter.connect(envelope).connect(soundContext.destination);
+  tone.start(now);
+  noise.start(now);
+  tone.stop(now + length);
+  noise.stop(now + length);
+}

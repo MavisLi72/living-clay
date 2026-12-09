@@ -241,7 +241,8 @@ button:disabled {
 #texture-menu button[aria-pressed='true'] {
   background: #e6ddcf;
 }
-#music-toggle {
+#music-toggle,
+#touch-sound {
   margin: 9px auto 0;
   padding: 5px 10px;
   background: transparent;
@@ -255,4 +256,15 @@ button:disabled {
     padding: 5px 8px;
     font-size: 12px;
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#lesson-progress:empty {
+  display: none;
 }

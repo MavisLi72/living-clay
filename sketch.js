@@ -32,11 +32,13 @@ let mousePress = null;
 let lastClayClick = null;
 let lesson = null;
 let lessonProgress = 0;
+let mousePractice = {};
+let squeezePractice = null;
 const tutorial = {
   welcome: {
     title: 'Hi, new friend!',
     instruction:
-      'Follow the hand to try two moves. You can also use your mouse.',
+      'Follow the hand or use your mouse. By the way, Texture changes my surface and Reset gives you a fresh start.',
     button: 'Start tutorial',
     next: 'pinch',
   },
@@ -69,10 +71,8 @@ const fistOutline =
   'M-35 40 L-37 24 Q-52 13 -49 -3 L-47 -18 Q-47 -28 -37 -28 Q-35 -39 -24 -37 Q-18 -47 -7 -40 Q5 -43 12 -32 L18 -22 Q29 -21 31 -10 Q33 -2 24 7 L8 23 L6 40 Z';
 const fistCreases =
   'M-37 -27 L-30 -14 M-24 -36 L-16 -20 M-8 -40 L1 -23 M18 -22 Q9 -22 3 -14 L-6 -3 Q-10 4 -3 8 Q2 11 12 2';
-let dialogueLevel = -1,
-  dialogueIndex = 0,
-  dialogueAt = 0,
-  dialogue = '';
+let dialogueLevel = -1;
+let dialogueIndex = 0;
 const messages = [
   [
     'Hey! Where should we start?',
@@ -118,6 +118,7 @@ function setup() {
   setupGlazes();
   setupTextureMenu();
   setupStudioMusic();
+  setupTouchSounds();
   resetClay();
   const saved = readFinishedClay();
   if (saved && saved.restarted !== true) {
@@ -166,8 +167,14 @@ function showLesson(step, praise = '') {
     else resetClay();
     clayBeforePractice = null;
     fistsNeedRelease = true;
+    speakClay('Hi! Try Texture or Reset up top.');
+    lastClayLine = millis();
+    setStatus('Pinch an edge or drag it with your mouse.');
   }
   lessonProgress = 0;
+  squeezePractice = null;
+  document.getElementById('lesson-progress').textContent =
+    step && step !== 'welcome' ? '0 / 3' : '';
   const overlay = document.getElementById('lesson');
   overlay.hidden = !step;
   overlay.classList.toggle('lesson-welcome', step === 'welcome');
@@ -180,12 +187,23 @@ function showLesson(step, praise = '') {
   document.getElementById('lesson-skip').hidden = step !== 'welcome';
   if (step === 'welcome') document.getElementById('lesson-next').focus();
 }
-function practiceLesson(action, movement) {
-  if (lesson !== action) return;
-  lessonProgress += movement;
-  if (lessonProgress >= (action === 'pinch' ? 18 : 24)) {
-    showLesson(tutorial[lesson].next, action === 'pinch' ? 'Great! ' : '');
-  }
+function practiceLesson(action, movement, stroke) {
+  if (lesson === action)
+    stroke.practiceTravel = (stroke.practiceTravel || 0) + movement;
+}
+function finishPractice(action, stroke) {
+  if (
+    lesson !== action ||
+    (stroke?.practiceTravel || 0) < (action === 'pinch' ? 18 : 24)
+  )
+    return false;
+  stroke.practiceTravel = 0;
+  lessonProgress++;
+  document.getElementById('lesson-progress').textContent =
+    `${lessonProgress} / 3`;
+  if (lessonProgress < 3) return false;
+  showLesson(tutorial[lesson].next, action === 'pinch' ? 'Great! ' : '');
+  return true;
 }
 function resetClay() {
   resetPottery();
@@ -198,15 +216,18 @@ function resetClay() {
   clayY = 264;
   softness = 0.15;
   interaction = 0;
+  clearMoisture();
+  speech = null;
+  lastClayLine = -Infinity;
   releaseStudioInput();
   fistsNeedRelease = false;
   pinchesNeedRelease = false;
   lessonProgress = 0;
   dialogueLevel = -1;
-  dialogueAt = millis();
   updateDialogue();
 }
 function releaseStudioInput() {
+  waterDrag = null;
   mouseGrab = null;
   mouseMovingClay = false;
   mousePress = null;
@@ -219,6 +240,7 @@ function claySnapshot() {
     x: clayX,
     y: clayY,
     interaction,
+    moistureLoss,
     potteryStage,
     glazeStrokes: glazeStrokes.slice(),
     firedColors,
@@ -239,7 +261,11 @@ function restoreClay(snapshot) {
     ? snapshot.surfaceTexture
     : 'Clay';
   points = snapshot.points.map(([x, y]) => createVector(x, y));
-  softness = constrain(0.15 + interaction * 0.00065, 0.15, 1);
+  clearMoisture(
+    Number.isFinite(snapshot.moistureLoss)
+      ? constrain(snapshot.moistureLoss, 0, 1)
+      : 0,
+  );
   fistsNeedRelease = true;
   pinchesNeedRelease = false;
   dialogueLevel = -1;
@@ -326,6 +352,8 @@ function restartClay() {
   startCamera();
 }
 function clearTracking() {
+  if (waterDrag?.source === 'hand') waterDrag = null;
+  squeezePractice = null;
   if (throwState?.grab?.source === 'hand') dropTossGrab();
   releasePotteryInput();
   hands = [];
@@ -422,6 +450,7 @@ function draw() {
   }
   updateFiring();
   updateToss();
+  updateMoisture();
   if (!finished) updateDialogue();
   const emerging = kilnExitAt && millis() - kilnExitAt < 500;
   if (potteryStage === 'kiln' || potteryStage === 'firing' || emerging)
@@ -446,6 +475,8 @@ function draw() {
   drawPotteryPointer();
   if (cameraOn && !throwState) drawCameraPreview();
   drawInterface();
+  if (clayIsDry() && !throwState) drawWaterDrop();
+  drawSpeechBubble();
 }
 function bounds(shape = points) {
   let minX = Infinity,
@@ -494,7 +525,7 @@ function drawClay() {
       b.cy,
       max(b.w, b.h, 5) * 0.85,
     );
-  let t = (softness - 0.15) / 0.85;
+  let t = constrain((softness - 0.15) / 0.85, 0, 1);
   g.addColorStop(
     0,
     lerpColor(color('#cbbba8'), color('#f1d3b7'), t).toString(),
@@ -516,6 +547,10 @@ function drawClay() {
   if (!reference && surfaceTexture !== 'Clay') {
     traceClay(ctx);
     drawClayTexture(ctx, b, surfaceTexture);
+  }
+  if (moistureLoss && potteryStage === 'shape') {
+    traceClay(ctx);
+    drawDryClay(ctx, b);
   }
   pop();
 }
@@ -602,7 +637,7 @@ function sampleOutline(s) {
   return result;
 }
 function deformClay(index, dx, dy, input) {
-  if (finished || index === null || !points[index]) return false;
+  if (finished || clayIsDry() || index === null || !points[index]) return false;
   let m = Math.hypot(dx, dy);
   if (m < 0.15) return false;
   if (m > 18) {
@@ -610,12 +645,15 @@ function deformClay(index, dx, dy, input) {
     dy *= 18 / m;
   }
   for (let attempt = 0; attempt < 5; attempt++) {
-    const pressure = input === 'pinch' ? Math.max(softness, 0.24) : softness;
+    const pressure =
+      input === 'pinch'
+        ? Math.max(softness, 0.24 * (1 - moistureLoss))
+        : softness;
     let f = pressure * Math.pow(0.5, attempt);
     const s = points.map((p, i) => {
       let k = Math.abs(i - index);
       k = Math.min(k, points.length - k);
-      let a = Math.exp((-k * k) / (2 * 7 * 7)) * f;
+      let a = Math.exp((-k * k) / (2 * 3.6 * 3.6)) * f;
       return createVector(p.x + dx * a, p.y + dy * a);
     });
     // Blend neighboring points near the grab for the softer feel of the original brush.
@@ -624,7 +662,7 @@ function deformClay(index, dx, dy, input) {
       const right = s[(i + 1) % s.length];
       const offset = Math.abs(i - index);
       const distance = Math.min(offset, s.length - offset);
-      const blend = 0.12 * Math.exp(-(distance ** 2) / (2 * 9 ** 2));
+      const blend = 0.12 * Math.exp(-(distance ** 2) / (2 * 4.5 ** 2));
       return createVector(
         lerp(point.x, (left.x + right.x) / 2, blend),
         lerp(point.y, (left.y + right.y) / 2, blend),
@@ -640,7 +678,7 @@ function deformClay(index, dx, dy, input) {
   return false;
 }
 function squeezeClay(logChange) {
-  if (finished || Math.abs(logChange) < 0.001) return false;
+  if (finished || clayIsDry() || Math.abs(logChange) < 0.001) return false;
   let b = bounds(),
     s = Math.exp(
       constrain(logChange, -0.12, 0.12) * lerp(0.55, 1.15, softness),
@@ -658,7 +696,10 @@ function growClay(m) {
   const credit = Math.min(1 - kneadCredit, Math.abs(m) / 28);
   kneadCredit += credit;
   interaction += credit * ((1 - 0.15) / (0.00065 * 25));
-  softness = constrain(0.15 + interaction * 0.00065, 0.15, 1);
+  lastKneadAt = millis();
+  updateSoftness();
+  respondToKnead();
+  playTouchSound();
 }
 function updateDialogue() {
   let level =
@@ -674,12 +715,7 @@ function updateDialogue() {
   if (level !== dialogueLevel) {
     dialogueLevel = level;
     dialogueIndex = 0;
-    dialogueAt = millis();
-  } else if (millis() - dialogueAt > 6000) {
-    dialogueIndex = (dialogueIndex + 1) % messages[level].length;
-    dialogueAt = millis();
   }
-  dialogue = messages[level][dialogueIndex];
 }
 // Camera coordinates: mirror once and map to the entire canvas.
 function mapFinger(p) {
@@ -756,6 +792,10 @@ function gotHands(results, error) {
     trackTossHands();
     return;
   }
+  if (clayIsDry()) {
+    trackWaterHands();
+    return;
+  }
   if (potteryStage !== 'shape') {
     potteryHands();
     return;
@@ -768,11 +808,17 @@ function gotHands(results, error) {
     return;
   }
   const closedFists = new Set(hands.filter(isFist));
-  if (
+  if (hands.length !== 2) squeezePractice = null;
+  const fistsOpen =
     hands.length === 2 &&
     closedFists.size === 0 &&
-    hands.every((h) => pinchRatio(h) >= 0.55)
-  ) {
+    hands.every((h) => pinchRatio(h) >= 0.55);
+  if (fistsOpen && squeezePractice) {
+    const stroke = squeezePractice;
+    squeezePractice = null;
+    if (finishPractice('squeeze', stroke)) return;
+  }
+  if (fistsOpen) {
     fistsNeedRelease = false;
   }
   if (processPalms(closedFists.size === 2)) {
@@ -844,6 +890,7 @@ function processPalms(bothFistsClosed) {
       started: false,
       closest: distance,
     };
+    if (lesson === 'squeeze') squeezePractice = palmState;
     fistsNeedRelease = true;
     pinchesNeedRelease = true;
   }
@@ -886,7 +933,7 @@ function processPalms(bothFistsClosed) {
   ) {
     stroke.applied = stroke.filtered;
     growClay(change);
-    practiceLesson('squeeze', change);
+    practiceLesson('squeeze', change, stroke);
   }
   return Boolean(palmState);
 }
@@ -919,6 +966,7 @@ function processPinches(closedFists) {
       s.grab = null;
       s.pinching = false;
       s.mustOpen = true;
+      s.practiceTravel = 0;
       continue;
     }
     s.raw = p.copy();
@@ -941,10 +989,14 @@ function processPinches(closedFists) {
       if (deformClay(s.grab, dx, dy, 'pinch')) {
         const movement = Math.hypot(dx, dy);
         growClay(movement);
-        practiceLesson('pinch', movement);
+        practiceLesson('pinch', movement, s);
       }
     }
-    if (!pinching) s.grab = null;
+    if (!pinching) {
+      if (s.grab !== null) finishPractice('pinch', s);
+      s.grab = null;
+      s.practiceTravel = 0;
+    }
     s.pinching = pinching;
     cursors.push({ h, pos: s.pos.copy(), grab: s.grab, pinching });
   }
@@ -1123,7 +1175,7 @@ const pointingGuide = [
 
 function gestureHint() {
   if (finished || lesson) return null;
-  if (potteryStage === 'shape' && shapeHint) return 'pinch';
+  if (potteryStage === 'shape' && shapeHint && !clayIsDry()) return 'pinch';
   if (potteryStage === 'glaze' && !glazeStrokes.length) return 'paint';
   if (potteryStage === 'kiln' && kilnHint) return 'kiln';
   return null;
@@ -1213,12 +1265,6 @@ function drawInterface() {
   textFont('Georgia');
   textAlign(CENTER, CENTER);
   if (potteryStage === 'fired') {
-    textSize(23);
-    text(
-      firedDanceTime() < 4150 ? 'Hi, friend!' : 'We made this!',
-      width / 2,
-      height - 56,
-    );
     pop();
     return;
   }
@@ -1250,9 +1296,11 @@ function drawInterface() {
       ? firedColors
         ? 'Fresh from the kiln.'
         : 'All done. Nice work!'
-      : gestureHint() === 'pinch'
-        ? 'Pinch the edge and pull.'
-        : dialogue,
+      : clayIsDry()
+        ? 'Dry · drag water onto the clay.'
+        : gestureHint() === 'pinch'
+          ? 'Pinch the edge and pull.'
+          : '',
     110,
     height - 61,
     width - 220,
@@ -1286,6 +1334,10 @@ function mousePressed(event) {
     beginTossGrab('mouse', mouseX, mouseY);
     return;
   }
+  if (clayIsDry()) {
+    startWaterDrag(mouseX, mouseY, 'mouse');
+    return;
+  }
   const onClay = pointerOnClay(mouseX - clayX, mouseY - clayY);
   if (potteryStage === 'glaze') {
     activeEdit = null;
@@ -1307,6 +1359,7 @@ function mousePressed(event) {
   }
   if (potteryStage !== 'shape') return;
   kneadCredit = 0;
+  mousePractice = {};
   mouseGrab = findGrab(mouseX, mouseY);
   const overClay = onClay || mouseGrab !== null;
   mouseMovingClay = Boolean(
@@ -1328,6 +1381,10 @@ function mousePressed(event) {
   }
 }
 function mouseDragged() {
+  if (!throwState && clayIsDry()) {
+    if (waterDrag?.source === 'mouse') carryWater(mouseX, mouseY);
+    return false;
+  }
   if (throwState) {
     if (throwState.grab?.source === 'mouse') dragToss(mouseX, mouseY, 1);
     return false;
@@ -1355,7 +1412,7 @@ function mouseDragged() {
   } else if (deformClay(mouseGrab, dx, dy, 'mouse')) {
     const movement = Math.hypot(dx, dy);
     growClay(movement);
-    practiceLesson('pinch', movement);
+    practiceLesson('pinch', movement, mousePractice);
   }
   if (mousePress && dist(mouseX, mouseY, mousePress.x, mousePress.y) > 5)
     mousePress = null;
@@ -1363,6 +1420,9 @@ function mouseDragged() {
   return false;
 }
 function mouseReleased() {
+  if (waterDrag?.source === 'mouse') waterDrag = null;
+  if (mouseGrab !== null) finishPractice('pinch', mousePractice);
+  mousePractice = {};
   if (throwState?.grab?.source === 'mouse') releaseToss();
   paintMouseDown = false;
   if (glazePrevious?.source === 'mouse') {
