@@ -4,6 +4,7 @@ let roomRequest;
 let roomResumeCamera = false;
 let activeVisitorId = null;
 let joining = false;
+let roomAnimation;
 
 function roomEndpoint() {
   return document.querySelector('meta[name="living-room-api"]').content.trim();
@@ -50,7 +51,7 @@ function fillOval(ctx, x, y, rx, ry) {
   ctx.fill();
 }
 
-function renderRoomClay(ctx, body, rig) {
+function renderRoomClay(ctx, body, rig, step = 0, wave = null) {
   const { arms, legs, face, faceScale, unit } = rig;
   const ink = '#4b352c';
   ctx.save();
@@ -59,8 +60,10 @@ function renderRoomClay(ctx, body, rig) {
   ctx.lineWidth = 6 * unit;
   for (const [i, [x, y]] of arms.entries()) {
     const side = i ? 1 : -1;
-    const wristX = x + side * 31 * unit;
-    const wristY = y + 12 * unit;
+    const greeting = i === 1 && wave !== null;
+    const wristX = x + side * (31 + (greeting ? wave * 9 : step * 4)) * unit;
+    const wristY =
+      y + (greeting ? -46 + wave * 8 : 12 - side * step * 9) * unit;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.bezierCurveTo(
@@ -76,8 +79,8 @@ function renderRoomClay(ctx, body, rig) {
   }
   for (const [i, [x, y]] of legs.entries()) {
     const side = i ? 1 : -1;
-    const footX = x + side * 14 * unit;
-    const footY = y + 24 * unit;
+    const footX = x + side * (14 + side * step * 8) * unit;
+    const footY = y + (24 - Math.max(0, side * step) * 12) * unit;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(footX, footY);
@@ -167,6 +170,7 @@ function showRoom() {
 }
 
 function closeRoom() {
+  cancelAnimationFrame(roomAnimation);
   roomRequest?.abort();
   roomRequest = null;
   if (roomResumeCamera && !finished) startCamera();
@@ -191,27 +195,126 @@ async function refreshRoom() {
 function renderRoom(entries, local) {
   const floor = document.getElementById('room-floor');
   floor.replaceChildren();
-  entries.forEach((entry) => {
-    const card = document.createElement('figure');
-    const name = document.createElement('figcaption');
+  cancelAnimationFrame(roomAnimation);
+  const columns = Math.min(entries.length, floor.clientWidth < 500 ? 3 : 5);
+  const rows = Math.ceil(entries.length / Math.max(1, columns));
+  const now = performance.now();
+  const actors = entries.map((entry, index) => {
+    const card = document.createElement('button');
+    const name = document.createElement('span');
+    const greeting = document.createElement('span');
     const canvas = document.createElement('canvas');
     const body = new Image();
+    card.type = 'button';
     card.className = 'room-clay';
+    card.setAttribute('aria-label', 'Greet ' + entry.name);
     name.className = 'room-name';
     name.textContent = entry.name;
+    greeting.className = 'room-greeting';
+    greeting.textContent = 'Hi!';
+    greeting.hidden = true;
     canvas.width = canvas.height = spriteSize;
-    canvas.setAttribute('aria-label', entry.name + '’s clay');
-    canvas.setAttribute('role', 'img');
-    card.append(name, canvas);
+    canvas.setAttribute('aria-hidden', 'true');
+    card.append(name, canvas, greeting);
     floor.append(card);
-    body.onload = () =>
-      renderRoomClay(canvas.getContext('2d'), body, entry.rig);
+    const actor = {
+      card,
+      greeting,
+      body,
+      ctx: canvas.getContext('2d'),
+      rig: entry.rig,
+      x: ((index % columns) + 0.5) / columns,
+      y: (Math.floor(index / columns) + 0.5) / rows,
+      restedUntil: now + 350 + Math.random() * 1700,
+      waveAt: -Infinity,
+      pace: 0.8 + Math.random() * 0.45,
+      move: null,
+      pose: null,
+    };
     body.src = entry.body;
+    card.onclick = () => {
+      actor.waveAt = performance.now();
+      actor.restedUntil = actor.waveAt + 2350;
+      actor.move = null;
+      greeting.hidden = false;
+      setRoomStatus(entry.name + ' says hi!');
+    };
+    return actor;
   });
   const count = entries.length
     ? `${entries.length} / 10 Clay friends`
     : 'The room is empty.';
-  setRoomStatus(local ? count + ' · Saved in this browser' : count);
+  const roomStatus = local ? count + ' · Saved in this browser' : count;
+  setRoomStatus(roomStatus);
+  if (!actors.length) return;
+
+  function animate(time) {
+    const reduced = calmMotion.matches;
+    let greetingVisible = false;
+    for (const actor of actors) {
+      const waveAge = time - actor.waveAt;
+      const greeting = waveAge < 1850;
+      greetingVisible ||= greeting;
+      actor.greeting.hidden = !greeting;
+      if (reduced) {
+        actor.move = null;
+      } else if (!actor.move && !greeting && time > actor.restedUntil) {
+        const targetX = Math.random();
+        const targetY = Math.random();
+        const distance = Math.hypot(targetX - actor.x, targetY - actor.y);
+        actor.move = {
+          fromX: actor.x,
+          fromY: actor.y,
+          targetX,
+          targetY,
+          at: time,
+          duration: (1400 + distance * 2200) / actor.pace,
+        };
+      }
+      let step = 0;
+      if (actor.move) {
+        const move = actor.move;
+        const t = Math.min(1, (time - move.at) / move.duration);
+        actor.x = move.fromX + (move.targetX - move.fromX) * t;
+        actor.y = move.fromY + (move.targetY - move.fromY) * t;
+        step =
+          Math.sin(((time - move.at) * actor.pace) / 78) *
+          Math.min(1, (1 - t) * 9);
+        if (t >= 1) {
+          actor.move = null;
+          actor.restedUntil = time + 750 + Math.random() * 1900;
+        }
+      }
+      const left =
+        12 +
+        actor.x * Math.max(0, floor.clientWidth - actor.card.offsetWidth - 24);
+      const top =
+        18 +
+        actor.y *
+          Math.max(0, floor.clientHeight - actor.card.offsetHeight - 36);
+      actor.card.style.transform = `translate(${left}px, ${top - Math.abs(step) * 3}px)`;
+      actor.card.style.zIndex = String(Math.round(top));
+      const wave = waveAge < 1350 && !reduced ? Math.sin(waveAge / 60) : null;
+      const pose = `${step.toFixed(1)}:${wave?.toFixed(1) ?? ''}`;
+      if (
+        actor.body.complete &&
+        actor.body.naturalWidth &&
+        actor.pose !== pose
+      ) {
+        actor.pose = pose;
+        actor.ctx.clearRect(0, 0, spriteSize, spriteSize);
+        renderRoomClay(actor.ctx, actor.body, actor.rig, step, wave);
+      }
+    }
+    if (
+      !greetingVisible &&
+      document.getElementById('room-status').textContent !== roomStatus
+    )
+      setRoomStatus(roomStatus);
+    roomAnimation = requestAnimationFrame(animate);
+  }
+
+  roomAnimation = requestAnimationFrame(animate);
 }
 
 function showJoinRoom() {

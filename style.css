@@ -319,22 +319,38 @@ dialog::backdrop {
   min-height: 1em;
 }
 #room-floor {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-content: start;
-  align-items: start;
-  min-height: clamp(270px, 52vh, 460px);
-  padding: 15px;
-  gap: 14px 6px;
+  position: relative;
+  height: clamp(310px, 52vh, 480px);
+  overflow: hidden;
   border-radius: 14px;
   background: linear-gradient(180deg, #eee5d6 0%, #e8ddcc 45%, #ded0bb 100%);
 }
 .room-clay {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
   justify-items: center;
-  min-width: 0;
-  margin: 0;
-  padding: 8px 0 0;
+  width: clamp(80px, 17%, 128px);
+  padding: 2px 0 0;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+}
+.room-clay:hover {
+  background: transparent;
+}
+.room-clay:focus-visible {
+  outline: 2px solid #789182;
+}
+.room-greeting {
+  position: absolute;
+  top: 25%;
+  right: 1px;
+  padding: 4px 8px;
+  background: #fff9ec;
+  border: 1px solid #d5c5b1;
+  border-radius: 9px;
 }
 .room-clay canvas {
   width: min(100%, 140px);
@@ -372,8 +388,7 @@ dialog::backdrop {
 }
 @media (max-width: 600px) {
   #room-floor {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 8px;
+    height: clamp(350px, 61vh, 480px);
   }
   .room-name {
     font-size: 12px;
