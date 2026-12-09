@@ -48,25 +48,42 @@ function setupStudioMusic() {
   const music = document.getElementById('studio-music');
   const button = document.getElementById('music-toggle');
   music.volume = 0.38;
+  let enabled = true;
   const sync = () => {
-    button.setAttribute('aria-pressed', String(!music.paused));
-    button.textContent = music.paused ? 'Music off' : 'Music on';
+    button.setAttribute('aria-pressed', String(enabled));
+    button.textContent = enabled ? 'Music on' : 'Music off';
   };
-  music.addEventListener('play', sync);
-  music.addEventListener('pause', sync);
-  button.onclick = async () => {
-    if (!music.paused) {
-      music.pause();
-      sync();
-      return;
-    }
+
+  async function startMusic() {
+    if (!enabled || !music.paused) return;
     try {
       await music.play();
     } catch (error) {
+      // A browser may require a real click or key press before playing audio.
+      if (!enabled || error.name === 'NotAllowedError' || error.name === 'AbortError')
+        return;
+      enabled = false;
+      sync();
       button.textContent = 'Music unavailable';
       console.warn('Could not play studio music.', error);
     }
+  }
+
+  function startOnInteraction(event) {
+    if (!button.contains(event.target)) void startMusic();
+  }
+
+  window.addEventListener('click', startOnInteraction, { capture: true });
+  window.addEventListener('keydown', startOnInteraction, { capture: true });
+  button.onclick = () => {
+    enabled = !enabled;
+    sync();
+    if (enabled) void startMusic();
+    else music.pause();
   };
+
+  sync();
+  void startMusic();
 }
 
 function textureTile(name) {

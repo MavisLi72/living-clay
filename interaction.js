@@ -291,6 +291,7 @@ function setupTouchSounds() {
     capture: true,
     passive: true,
   });
+  window.addEventListener('click', unlockSound, { capture: true });
   window.addEventListener('keydown', unlockSound, { capture: true });
   button.onclick = async () => {
     const on = button.getAttribute('aria-pressed') !== 'true';
