@@ -1270,7 +1270,7 @@ function drawInterface() {
   }
   if (potteryStage !== 'shape') {
     const instruction = {
-      glaze: 'Paint with one finger.',
+      glaze: 'Pinch a color, then paint with one finger.',
       kiln: 'Pinch the clay and drag it to the kiln.',
       firing: 'The glaze is heating up.',
     }[potteryStage];
@@ -1465,7 +1465,7 @@ let glazeSelection = 0;
 let glazePrevious = null;
 let glazePointer = null;
 let paintMouseDown = false;
-let glazeHover = null;
+let glazePinching = false;
 let kilnGrab = null;
 let firingStarted = 0;
 let kilnExitAt = 0;
@@ -1522,7 +1522,7 @@ function resetPottery() {
 function releasePotteryInput() {
   glazePrevious = null;
   glazePointer = null;
-  glazeHover = null;
+  glazePinching = false;
   kilnGrab = null;
   paintMouseDown = false;
   if (activeEdit === 'paint') activeEdit = null;
@@ -1577,7 +1577,7 @@ function advancePottery() {
   if (potteryStage === 'shape' || potteryStage === 'kiln') {
     potteryStage = 'glaze';
     setStatus(
-      'Choose a glaze. Paint with your index finger or drag with the mouse.',
+      'Pinch a color to select it, then paint with your index finger. Mouse also works.',
     );
   } else {
     potteryStage = 'kiln';
@@ -1604,62 +1604,152 @@ function paintAt(x, y, source) {
   if (travel < 3) return;
   recordEdit('paint');
   const from = travel < 95 ? previous : { x: px, y: py };
-  glazeStrokes.push([from.x, from.y, px, py, glazeSelection]);
+  glazeStrokes.push([from.x, from.y, px, py, glazeSelection, millis()]);
   glazePrevious = { x: px, y: py, source };
+}
+
+const glazeFlowMs = 1850;
+let glazeLayer;
+let glazeRender;
+
+function glazeDrift(at, now) {
+  if (!Number.isFinite(at)) return 9;
+  const fraction = constrain((now - at) / glazeFlowMs, 0, 1);
+  return 9 * (1 - (1 - fraction) ** 3);
+}
+
+function renderGlazeLayer(box) {
+  const now = firedColors ? Infinity : millis();
+  const lastMark = glazeStrokes[glazeStrokes.length - 1];
+  const settling =
+    Number.isFinite(lastMark?.[5]) && now - lastMark[5] < glazeFlowMs;
+  if (
+    glazeRender?.strokes === glazeStrokes &&
+    glazeRender.count === glazeStrokes.length &&
+    glazeRender.colors === firedColors &&
+    glazeRender.points === points &&
+    !settling &&
+    glazeRender.settled
+  )
+    return;
+
+  glazeLayer ||= document.createElement('canvas');
+  const scale = Math.min(1, 1000 / Math.max(box.w, box.h, 1));
+  const pixelWidth = Math.max(1, Math.ceil(box.w * scale));
+  const pixelHeight = Math.max(1, Math.ceil(box.h * scale));
+  if (glazeLayer.width !== pixelWidth || glazeLayer.height !== pixelHeight) {
+    glazeLayer.width = pixelWidth;
+    glazeLayer.height = pixelHeight;
+  }
+  const layer = glazeLayer.getContext('2d');
+  layer.setTransform(1, 0, 0, 1, 0, 0);
+  layer.clearRect(0, 0, pixelWidth, pixelHeight);
+  layer.setTransform(
+    pixelWidth / Math.max(box.w, 1),
+    0,
+    0,
+    pixelHeight / Math.max(box.h, 1),
+    (-box.minX * pixelWidth) / Math.max(box.w, 1),
+    (-box.minY * pixelHeight) / Math.max(box.h, 1),
+  );
+  layer.lineCap = 'round';
+  layer.lineJoin = 'round';
+
+  // Draw a run of one color as a single stroke, avoiding dark seams between samples.
+  for (let start = 0; start < glazeStrokes.length;) {
+    const shade = glazeStrokes[start][4];
+    let end = start + 1;
+    while (end < glazeStrokes.length && glazeStrokes[end][4] === shade) end++;
+    layer.strokeStyle =
+      firedColors?.[shade] || glazeCSS(...glazeColors[shade].slice(1));
+
+    for (const [weight, opacity, flow] of [
+      [25, 0.27, 1],
+      [30, 0.62, 0],
+    ]) {
+      layer.globalAlpha = opacity;
+      layer.lineWidth = weight;
+      layer.beginPath();
+      for (let i = start; i < end; i++) {
+        const [ax, ay, bx, by, , at] = glazeStrokes[i];
+        const drift = flow ? glazeDrift(at, now) : 0;
+        const isDot = ax === bx && ay === by;
+        layer.moveTo(ax, ay + drift);
+        layer.lineTo(bx + (isDot ? 0.01 : 0), by + drift);
+      }
+      layer.stroke();
+    }
+    start = end;
+  }
+  glazeRender = {
+    strokes: glazeStrokes,
+    count: glazeStrokes.length,
+    colors: firedColors,
+    points,
+    settled: !settling,
+  };
 }
 
 function drawGlazes(ctx) {
   if (!glazeStrokes.length) return;
+  const box = bounds();
+  renderGlazeLayer(box);
   ctx.save();
   ctx.clip();
-  ctx.lineWidth = 31;
-  ctx.lineCap = 'round';
-  for (const [ax, ay, bx, by, shade] of glazeStrokes) {
-    const tint =
-      firedColors?.[shade] || glazeCSS(...glazeColors[shade].slice(1));
-    ctx.fillStyle = ctx.strokeStyle = tint;
-    ctx.beginPath();
-    if (ax === bx && ay === by) {
-      ctx.arc(bx, by, ctx.lineWidth / 2, 0, TWO_PI);
-      ctx.fill();
-    } else {
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-    }
-  }
-  const { cx, cy, w, h } = bounds();
-  const light = ctx.createLinearGradient(
-    cx - w / 2,
-    cy - h / 2,
-    cx + w / 2,
-    cy + h / 2,
-  );
-  light.addColorStop(0, 'rgba(255,244,225,.20)');
-  light.addColorStop(0.49, 'rgba(255,244,225,0)');
-  light.addColorStop(1, 'rgba(57,36,29,.19)');
-  ctx.fillStyle = light;
-  ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+  // Composite the whole glaze once so the texture remains visible even after many passes.
+  ctx.globalAlpha = 0.77;
+  ctx.drawImage(glazeLayer, box.minX, box.minY, box.w, box.h);
   ctx.restore();
 }
 
-function selectGlazeWithFinger(position) {
+function glazeSwatchAt(position) {
   const palette = document.getElementById('glaze-palette');
-  if (position.x > 220 || position.y > 257) return false;
   const canvasBox = document
     .querySelector('#studio canvas')
     .getBoundingClientRect();
   const x = canvasBox.left + (position.x * canvasBox.width) / width;
   const y = canvasBox.top + (position.y * canvasBox.height) / height;
-  const index = [...palette.children].findIndex((button) => {
+  const wheel = palette.getBoundingClientRect();
+  if (
+    x < wheel.left - 5 ||
+    x > wheel.right + 5 ||
+    y < wheel.top - 5 ||
+    y > wheel.bottom + 5
+  )
+    return -1;
+  let nearest = -1;
+  let distance = Infinity;
+  [...palette.children].forEach((button, i) => {
     const box = button.getBoundingClientRect();
-    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+    const gap = Math.hypot(
+      x - box.left - box.width / 2,
+      y - box.top - box.height / 2,
+    );
+    if (gap <= box.width / 2 + 4 && gap < distance) {
+      nearest = i;
+      distance = gap;
+    }
   });
-  if (index < 0) return false;
-  if (glazeHover?.index !== index) glazeHover = { index, since: millis() };
-  else if (millis() - glazeHover.since > 425 && index !== glazeSelection)
-    chooseGlaze(index);
-  return true;
+  return nearest;
+}
+
+function glazeWithHand(hand, tip, thumb) {
+  const wasPinching = glazePinching;
+  glazePinching = pinchRatio(hand) < (wasPinching ? 0.46 : 0.34);
+  const midpoint = { x: (tip.x + thumb.x) / 2, y: (tip.y + thumb.y) / 2 };
+  glazePointer = glazePinching ? midpoint : tip;
+  const joints = hand.keypoints3D || hand.keypoints;
+  const pointing = jointAngle(joints[5], joints[6], joints[7]) > 137;
+  if (glazePinching || !pointing || glazeSwatchAt(tip) >= 0) {
+    if (glazePinching && !wasPinching) {
+      const shade = glazeSwatchAt(midpoint);
+      if (shade >= 0) chooseGlaze(shade);
+    }
+    glazePrevious = null;
+    if (activeEdit === 'paint') activeEdit = null;
+    return;
+  }
+  paintAt(tip.x, tip.y, 'hand');
 }
 
 function potteryHands() {
@@ -1674,18 +1764,12 @@ function potteryHands() {
     return;
   }
   const tip = mapFinger(hand.keypoints[8]);
-  glazePointer = tip;
+  const thumb = mapFinger(hand.keypoints[4]);
   if (potteryStage === 'glaze') {
-    if (!selectGlazeWithFinger(tip)) {
-      glazeHover = null;
-      paintAt(tip.x, tip.y, 'hand');
-    } else {
-      glazePrevious = null;
-    }
+    glazeWithHand(hand, tip, thumb);
     return;
   }
 
-  const thumb = mapFinger(hand.keypoints[4]);
   const pinchX = (tip.x + thumb.x) / 2;
   const pinchY = (tip.y + thumb.y) / 2;
   glazePointer = { x: pinchX, y: pinchY };
