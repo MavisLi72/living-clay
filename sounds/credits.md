@@ -1,6 +1,7 @@
 # Touch sound credits
 
 - Bread: [Breadbag Crinkling](https://pixabay.com/sound-effects/household-breadbag-crinkling-35591/) by jay_mar (Freesound), distributed on Pixabay by freesound_community.
+- Clay: [Wet Squelch](https://pixabay.com/sound-effects/film-special-effects-wet-squelch-425547/) by Wolff-SFX.
 - Glass: [Glass Clinking](https://pixabay.com/sound-effects/film-special-effects-glass-clinking-92385/) by esperri (Freesound), distributed on Pixabay by freesound_community.
 - Sponge: [Washing sponge](https://pixabay.com/sound-effects/film-special-effects-washing-sponge-411684/) by spinopel.
 - Jelly: [Bouncy Jelly Creature Movement](https://pixabay.com/sound-effects/film-special-effects-bouncy-jelly-creature-movement-387892/) by Yodguard.
