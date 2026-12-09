@@ -330,7 +330,7 @@ dialog::backdrop {
   height: clamp(310px, 52vh, 480px);
   overflow: hidden;
   border-radius: 14px;
-  background: linear-gradient(180deg, #eee5d6 0%, #e8ddcc 45%, #ded0bb 100%);
+  background: #e8ddcc url("clay-room.webp") center 17% / cover no-repeat;
 }
 .room-clay {
   position: absolute;
@@ -361,9 +361,15 @@ dialog::backdrop {
 }
 .room-clay canvas {
   width: min(100%, 140px);
+  filter: drop-shadow(0 4px 3px #5e3d3238);
 }
 .room-name {
+  box-sizing: border-box;
   max-width: 100%;
+  padding: 2px 7px;
+  color: #4b3b30;
+  background: #fff5e6e8;
+  border-radius: 8px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -396,6 +402,7 @@ dialog::backdrop {
 @media (max-width: 600px) {
   #room-floor {
     height: clamp(350px, 61vh, 480px);
+    background-position: 12% center;
   }
   .room-name {
     font-size: 12px;

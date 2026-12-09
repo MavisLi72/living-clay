@@ -306,10 +306,10 @@ function renderRoom(entries, local) {
       const left =
         12 +
         actor.x * Math.max(0, floor.clientWidth - actor.card.offsetWidth - 24);
-      const top =
-        18 +
-        actor.y *
-          Math.max(0, floor.clientHeight - actor.card.offsetHeight - 36);
+      const availableHeight = floor.clientHeight - actor.card.offsetHeight - 18;
+      // Leave the back wall clear while keeping the whole character in view.
+      const back = Math.max(0, Math.min(floor.clientHeight * 0.34, availableHeight));
+      const top = back + actor.y * Math.max(0, availableHeight - back);
       actor.card.style.transform = `translate(${left}px, ${top - Math.abs(step) * 3}px)`;
       actor.card.style.zIndex = String(Math.round(top));
       const wave =
