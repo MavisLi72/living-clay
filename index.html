@@ -7,7 +7,7 @@
     <meta name="living-room-api" content="" />
     <script src="https://cdn.jsdelivr.net/npm/p5@2.0.5/lib/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
-    <link rel="stylesheet" href="style.css?v=room-wave-2" />
+    <link rel="stylesheet" href="style.css?v=clay-hints-1" />
   </head>
   <body>
     <header><h1>Living Clay</h1></header>
@@ -37,12 +37,15 @@
       <div id="pottery-actions">
         <button id="finish" type="button" disabled>Glaze</button>
       </div>
-      <div
-        id="glaze-palette"
-        role="group"
-        aria-label="Glaze colors"
-        hidden
-      ></div>
+      <div id="glaze-tools" hidden>
+        <div
+          id="glaze-palette"
+          role="group"
+          aria-label="Glaze colors"
+          aria-describedby="glaze-color-hint"
+        ></div>
+        <p id="glaze-color-hint">Pinch a swatch<br />to change color</p>
+      </div>
       <section
         id="throw-guide"
         class="lesson"
@@ -110,14 +113,14 @@
     <button id="music-toggle" type="button" aria-pressed="false">
       Music off
     </button>
-    <button id="touch-sound" type="button" aria-pressed="false">
-      Touch sounds off
+    <button id="touch-sound" type="button" aria-pressed="true">
+      Touch sounds on
     </button>
     <span id="clay-speech" class="sr-only" aria-live="polite"></span>
     <audio id="studio-music" src="studio-loop.wav" loop preload="none"></audio>
     <script src="finishes.js"></script>
-    <script src="interaction.js?v=room-wave-2"></script>
+    <script src="interaction.js?v=clay-hints-1"></script>
     <script src="room.js?v=room-wave-2"></script>
-    <script src="sketch.js?v=room-wave-2"></script>
+    <script src="sketch.js?v=clay-hints-1"></script>
   </body>
 </html>

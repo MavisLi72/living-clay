@@ -186,25 +186,16 @@ function placeSpeechBubble(box, w, h, preferred) {
     { x: centerX, y: clayY + box.maxY + gap },
     { x: clayX + box.minX - w / 2 - gap, y: centerY },
   ];
-  const element = video?.elt;
-  const previewBottom =
-    cameraOn && element?.videoWidth
-      ? 15 + (174 * element.videoHeight) / element.videoWidth + gutter
-      : 0;
   for (let step = 0; step < 4; step++) {
     const side = (preferred + step) % 4;
     const { x, y } = positions[side];
-    const abovePreview = x + w / 2 < width - 199 || y >= previewBottom;
-    const top = !abovePreview && (side === 1 || side === 3) ? previewBottom : y;
     if (
-      (abovePreview || top !== y) &&
       x - w / 2 >= gutter &&
       x + w / 2 <= width - gutter &&
-      top >= gutter &&
-      top + h <= floor
-    ) {
-      return { x, y: top, side };
-    }
+      y >= gutter &&
+      y + h <= floor
+    )
+      return { x, y, side };
   }
   // A piece can fill the entire studio. The footer stays clear of its silhouette.
   return {
@@ -282,27 +273,45 @@ function drawSpeechBubble() {
 
 function setupTouchSounds() {
   const button = document.getElementById('touch-sound');
-  button.onclick = async () => {
-    if (button.getAttribute('aria-pressed') === 'true') {
-      button.setAttribute('aria-pressed', 'false');
-      button.textContent = 'Touch sounds off';
-      return;
-    }
+  async function unlockSound() {
+    if (button.getAttribute('aria-pressed') !== 'true') return;
     try {
       soundContext ||= new (window.AudioContext || window.webkitAudioContext)();
-      await soundContext.resume();
-      button.setAttribute('aria-pressed', 'true');
-      button.textContent = 'Touch sounds on';
-      playTouchSound();
+      if (soundContext.state !== 'running') await soundContext.resume();
     } catch {
+      button.setAttribute('aria-pressed', 'false');
       button.textContent = 'Touch sounds unavailable';
+    }
+  }
+
+  // Hand tracking itself is not a browser user gesture. Unlock audio on an actual interaction.
+  window.addEventListener('pointerdown', unlockSound, {
+    capture: true,
+    passive: true,
+  });
+  window.addEventListener('keydown', unlockSound, { capture: true });
+  button.onclick = async () => {
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(on));
+    button.textContent = on ? 'Touch sounds on' : 'Touch sounds off';
+    if (on) {
+      await unlockSound();
+      playTouchSound();
     }
   };
 }
 
+function highlightStudioTools() {
+  const toolbar = document.getElementById('studio-controls');
+  toolbar.classList.remove('show-tool-hints');
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => toolbar.classList.add('show-tool-hints')),
+  );
+}
+
 function playTouchSound() {
   if (
-    !soundContext ||
+    soundContext?.state !== 'running' ||
     document.getElementById('touch-sound').getAttribute('aria-pressed') !==
       'true' ||
     millis() - lastTouchSound < 220
@@ -310,7 +319,7 @@ function playTouchSound() {
     return;
   lastTouchSound = millis();
   const [pitch, cutoff, length, amount] = {
-    Clay: [96, 260, 0.13, 0.7],
+    Clay: [142, 690, 0.16, 0.84],
     Bread: [130, 1050, 0.11, 1],
     Sponge: [170, 690, 0.17, 0.75],
     Glass: [740, 2200, 0.15, 0.13],
@@ -343,7 +352,7 @@ function playTouchSound() {
     now + length,
   );
   envelope.gain.setValueAtTime(0.001, now);
-  envelope.gain.linearRampToValueAtTime(0.035, now + 0.017);
+  envelope.gain.linearRampToValueAtTime(0.083, now + 0.017);
   envelope.gain.exponentialRampToValueAtTime(0.001, now + length);
   tone.connect(filter);
   noise.connect(noiseMix).connect(filter);

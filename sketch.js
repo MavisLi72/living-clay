@@ -169,6 +169,7 @@ function showLesson(step, praise = '') {
     clayBeforePractice = null;
     fistsNeedRelease = true;
     speakClay('Hi! Try Texture or Reset up top.');
+    highlightStudioTools();
     lastClayLine = millis();
     setStatus('Pinch an edge or drag it with your mouse.');
   }
@@ -469,13 +470,11 @@ function draw() {
     drawShadow();
     drawClay();
   }
-  if (cameraOn && throwState) drawCameraPreview();
   if (throwState) drawTossGuide();
   else if (lesson) drawGuide();
   else drawGestureHint();
   drawTrackedHands();
   drawPotteryPointer();
-  if (cameraOn && !throwState) drawCameraPreview();
   drawInterface();
   if (clayIsDry() && !throwState) drawWaterDrop();
   drawSpeechBubble();
@@ -984,6 +983,7 @@ function processPinches(closedFists) {
       if (![...handStates.values()].some((other) => other.grab !== null))
         kneadCredit = 0;
       s.grab = findGrab(p.x, p.y, 78);
+      if (s.grab !== null) playTouchSound();
     } else if (pinching && s.pinching) {
       const dx = s.pos.x - old.x;
       const dy = s.pos.y - old.y;
@@ -1228,35 +1228,6 @@ function drawGestureHint() {
     alpha,
   );
 }
-function drawCameraPreview() {
-  const element = video?.elt;
-  if (!element || element.readyState < 2) return;
-  const w = 174;
-  const h = (w * element.videoHeight) / element.videoWidth;
-  const x = width - w - 15;
-  const y = 15;
-
-  push();
-  translate(x + w, y);
-  scale(-1, 1);
-  image(video, 0, 0, w, h);
-  pop();
-
-  push();
-  noFill();
-  stroke('#fff8ed');
-  strokeWeight(2);
-  rect(x, y, w, h, 4);
-  noStroke();
-  fill('#99dcaa');
-  for (const hand of hands) {
-    for (const point of hand.keypoints.slice(0, 21)) {
-      const position = mapFinger(point);
-      circle(x + (position.x / width) * w, y + (position.y / height) * h, 3);
-    }
-  }
-  pop();
-}
 function drawInterface() {
   push();
   noStroke();
@@ -1382,6 +1353,7 @@ function mousePressed(event) {
   mousePress = overClay ? createVector(mouseX, mouseY) : null;
   previousMouse = createVector(mouseX, mouseY);
   if (mouseMovingClay || mouseGrab !== null) {
+    if (!mouseMovingClay) playTouchSound();
     activeEdit = null;
     if (mouseMovingClay) mouseGrab = null;
     handStates.clear();
@@ -1542,7 +1514,7 @@ function releasePotteryInput() {
 
 function updatePotteryControls() {
   syncTextureMenu();
-  document.getElementById('glaze-palette').hidden =
+  document.getElementById('glaze-tools').hidden =
     potteryStage !== 'glaze' || Boolean(lesson) || Boolean(throwState);
   document.getElementById('reset').disabled =
     Boolean(throwState) ||

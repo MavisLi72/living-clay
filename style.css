@@ -169,12 +169,18 @@ button:disabled {
   display: none !important;
 }
 
-#glaze-palette {
+#glaze-tools {
   position: absolute;
   z-index: 1;
   top: 8%;
   left: 5%;
   width: clamp(84px, 18%, 150px);
+  pointer-events: none;
+}
+#glaze-palette {
+  position: relative;
+  width: 100%;
+  pointer-events: auto;
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1px solid #cdbca8;
@@ -248,7 +254,8 @@ button:disabled {
   background: transparent;
   font-size: 12px;
 }
-#music-toggle[aria-pressed='true'] {
+#music-toggle[aria-pressed='true'],
+#touch-sound[aria-pressed='true'] {
   background: #e3ebdf;
 }
 @media (max-width: 600px) {
@@ -403,4 +410,37 @@ dialog::backdrop {
   gap: 6px;
   flex-wrap: wrap;
   justify-content: end;
+}
+
+#glaze-color-hint {
+  color: #5f4e3c;
+  margin: 7px auto 0;
+  padding: 4px 2px;
+  border: 1px solid #d3bfa5;
+  background: #fff6e7;
+  border-radius: 9px;
+  font:
+    12px/1.25 Arial,
+    sans-serif;
+}
+#studio-controls.show-tool-hints #reset,
+#studio-controls.show-tool-hints #textures summary {
+  animation: highlight-studio-tool 1.05s ease-in-out 4;
+}
+#studio-controls.show-tool-hints #textures summary {
+  animation-delay: 0.19s;
+}
+@keyframes highlight-studio-tool {
+  50% {
+    box-shadow: 0 0 0 4px #94723a70;
+    background: #fff5de;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #studio-controls.show-tool-hints #reset,
+  #studio-controls.show-tool-hints #textures summary {
+    animation: none;
+    outline: 2px solid #94723a;
+    outline-offset: 2px;
+  }
 }
