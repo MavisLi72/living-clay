@@ -6,6 +6,7 @@ const textureNames = [
   'Wood',
   'Water',
   'Cloud',
+  'Jelly',
 ];
 const textureTiles = new Map();
 let surfaceTexture = 'Clay';
@@ -20,6 +21,7 @@ function setupTextureMenu() {
       if (!canUseHistory() || surfaceTexture === name) return;
       recordEdit('texture');
       surfaceTexture = name;
+      prefetchTouchSounds();
       activeEdit = null;
       syncTextureMenu();
       document.getElementById('textures').open = false;
@@ -155,6 +157,10 @@ function textureTile(name) {
 
 function drawClayTexture(ctx, box, name) {
   if (name === 'Clay') return;
+  if (name === 'Jelly') {
+    drawJellyTexture(ctx, box);
+    return;
+  }
   const tints = {
     Bread: '#d075274f',
     Sponge: '#f5c24667',
@@ -191,6 +197,69 @@ function drawClayTexture(ctx, box, name) {
   } else if (name === 'Bread') {
     ctx.lineWidth = 12;
     ctx.strokeStyle = '#8f431f42';
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawJellyTexture(ctx, box) {
+  const size = Math.max(box.w, box.h, 1);
+  const tint = ctx.createRadialGradient(
+    box.cx - box.w * 0.2,
+    box.cy - box.h * 0.24,
+    0,
+    box.cx,
+    box.cy + box.h * 0.1,
+    size * 0.71,
+  );
+  tint.addColorStop(0, '#ffe1ea');
+  tint.addColorStop(0.31, '#ff9bcae8');
+  tint.addColorStop(0.7, '#f257aece');
+  tint.addColorStop(1, '#ae267bdf');
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = tint;
+  ctx.fillRect(box.minX, box.minY, box.w, box.h);
+  ctx.lineWidth = Math.max(3, size * 0.042);
+  ctx.strokeStyle = '#fff0edd0';
+  ctx.stroke();
+
+  const glow = ctx.createLinearGradient(box.cx, box.minY, box.cx, box.maxY);
+  glow.addColorStop(0, '#ffffff64');
+  glow.addColorStop(0.47, '#ffffff00');
+  glow.addColorStop(0.83, '#a7236600');
+  glow.addColorStop(1, '#8f17534e');
+  ctx.fillStyle = glow;
+  ctx.fillRect(box.minX, box.minY, box.w, box.h);
+  const small = Math.min(box.w, box.h);
+  if (small > 1) {
+    for (const [x, y, radius] of [
+      [0.32, 0.32, 0.035],
+      [0.67, 0.68, 0.025],
+      [0.74, 0.56, 0.017],
+      [0.42, 0.73, 0.015],
+      [0.57, 0.58, 0.023],
+    ]) {
+      const cx = box.minX + x * box.w;
+      const cy = box.minY + y * box.h;
+      const r = radius * small;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fff4ff93';
+      ctx.lineWidth = Math.max(0.65, r * 0.24);
+      ctx.stroke();
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(2, small * 0.025);
+    ctx.strokeStyle = '#fffafaef';
+    ctx.beginPath();
+    ctx.moveTo(box.minX + box.w * 0.29, box.minY + box.h * 0.23);
+    ctx.quadraticCurveTo(
+      box.minX + box.w * 0.36,
+      box.minY + box.h * 0.16,
+      box.minX + box.w * 0.47,
+      box.minY + box.h * 0.14,
+    );
     ctx.stroke();
   }
   ctx.restore();

@@ -8,6 +8,7 @@ const COLORS = new Set([
   'Wood',
   'Water',
   'Cloud',
+  'Jelly',
 ]);
 const PAGES_ORIGIN = 'https://mavisli72.github.io';
 

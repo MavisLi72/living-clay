@@ -8,7 +8,8 @@ let speech = null;
 let lastSpeechSide = -1;
 let lastClayLine = -Infinity;
 let soundContext;
-let soundNoise;
+const touchSoundBuffers = new Map();
+let soundVariation = 0;
 let lastTouchSound = -Infinity;
 
 function clearMoisture(loss = 0) {
@@ -278,6 +279,7 @@ function setupTouchSounds() {
     try {
       soundContext ||= new (window.AudioContext || window.webkitAudioContext)();
       if (soundContext.state !== 'running') await soundContext.resume();
+      prefetchTouchSounds();
     } catch {
       button.setAttribute('aria-pressed', 'false');
       button.textContent = 'Touch sounds unavailable';
@@ -309,56 +311,66 @@ function highlightStudioTools() {
   );
 }
 
-function playTouchSound() {
+function touchSoundsOn() {
+  return (
+    document.getElementById('touch-sound').getAttribute('aria-pressed') ===
+    'true'
+  );
+}
+
+function touchSample(name, take) {
+  const identifier = `${name.toLowerCase()}-${take}`;
+  if (!touchSoundBuffers.has(identifier)) {
+    const loading = fetch(`sounds/${identifier}.wav`)
+      .then((response) => {
+        if (!response.ok) throw new Error('Could not load clay sound.');
+        return response.arrayBuffer();
+      })
+      .then((bytes) => soundContext.decodeAudioData(bytes))
+      .catch((error) => {
+        touchSoundBuffers.delete(identifier);
+        console.warn(error.message);
+        return null;
+      });
+    touchSoundBuffers.set(identifier, loading);
+  }
+  return touchSoundBuffers.get(identifier);
+}
+
+function prefetchTouchSounds() {
+  if (soundContext?.state !== 'running' || !touchSoundsOn()) return;
+  touchSample(surfaceTexture, 1);
+  touchSample(surfaceTexture, 2);
+}
+
+async function playTouchSound() {
   if (
     soundContext?.state !== 'running' ||
-    document.getElementById('touch-sound').getAttribute('aria-pressed') !==
-      'true' ||
-    millis() - lastTouchSound < 220
+    !touchSoundsOn() ||
+    millis() - lastTouchSound < 255
   )
     return;
   lastTouchSound = millis();
-  const [pitch, cutoff, length, amount] = {
-    Clay: [142, 690, 0.16, 0.84],
-    Bread: [130, 1050, 0.11, 1],
-    Sponge: [170, 690, 0.17, 0.75],
-    Glass: [740, 2200, 0.15, 0.13],
-    Wood: [219, 540, 0.09, 0.48],
-    Water: [355, 1200, 0.19, 0.3],
-    Cloud: [187, 500, 0.22, 0.52],
-  }[surfaceTexture];
-  const now = soundContext.currentTime;
-  const tone = soundContext.createOscillator();
-  const filter = soundContext.createBiquadFilter();
-  const envelope = soundContext.createGain();
-  const noiseMix = soundContext.createGain();
-  if (!soundNoise) {
-    soundNoise = soundContext.createBuffer(
-      1,
-      Math.ceil(soundContext.sampleRate * 0.24),
-      soundContext.sampleRate,
-    );
-    const data = soundNoise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
-  const noise = soundContext.createBufferSource();
-  noise.buffer = soundNoise;
-  noiseMix.gain.value = amount;
-  filter.frequency.value = cutoff;
-  tone.type = surfaceTexture === 'Glass' ? 'sine' : 'triangle';
-  tone.frequency.setValueAtTime(pitch, now);
-  tone.frequency.exponentialRampToValueAtTime(
-    pitch * (surfaceTexture === 'Water' ? 1.5 : 0.7),
-    now + length,
-  );
-  envelope.gain.setValueAtTime(0.001, now);
-  envelope.gain.linearRampToValueAtTime(0.083, now + 0.017);
-  envelope.gain.exponentialRampToValueAtTime(0.001, now + length);
-  tone.connect(filter);
-  noise.connect(noiseMix).connect(filter);
-  filter.connect(envelope).connect(soundContext.destination);
-  tone.start(now);
-  noise.start(now);
-  tone.stop(now + length);
-  noise.stop(now + length);
+  const name = surfaceTexture;
+  const started = lastTouchSound;
+  const buffer = await touchSample(name, 1 + (soundVariation++ % 2));
+  if (
+    !buffer ||
+    !touchSoundsOn() ||
+    soundContext?.state !== 'running' ||
+    name !== surfaceTexture ||
+    millis() - started > 450
+  )
+    return;
+  const sound = soundContext.createBufferSource();
+  const volume = soundContext.createGain();
+  sound.buffer = buffer;
+  sound.playbackRate.value = 0.97 + Math.random() * 0.06;
+  volume.gain.value = 0.63;
+  sound.connect(volume).connect(soundContext.destination);
+  sound.onended = () => {
+    sound.disconnect();
+    volume.disconnect();
+  };
+  sound.start();
 }
