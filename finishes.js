@@ -114,31 +114,6 @@ function textureTile(name) {
         sponge ? '#61431476' : '#6a381875',
       );
     }
-  } else if (name === 'Wood') {
-    for (let y = -10; y < size + 10; y += 5) {
-      const bend = next() * 16;
-      ctx.strokeStyle = next() > 0.48 ? '#4c2d236f' : '#f7d29c82';
-      ctx.lineWidth = next() * 1.65 + 0.4;
-      ctx.beginPath();
-      ctx.moveTo(-5, y);
-      ctx.bezierCurveTo(60, y + bend, 117, y - bend * 1.5, 172, y + bend * 0.5);
-      ctx.quadraticCurveTo(215, y - bend * 0.6, 261, y);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = '#65402c80';
-    for (let offset = 0; offset < 5; offset++) {
-      ctx.beginPath();
-      ctx.ellipse(
-        157,
-        111,
-        8 + 4 * offset,
-        3 + 2 * offset,
-        -0.18,
-        0,
-        Math.PI * 2,
-      );
-      ctx.stroke();
-    }
   } else if (name === 'Glass') {
     for (let i = 0; i < 32; i++) {
       const x = next() * size;
@@ -157,6 +132,10 @@ function textureTile(name) {
 
 function drawClayTexture(ctx, box, name) {
   if (name === 'Clay') return;
+  if (name === 'Wood') {
+    drawWoodSurface(ctx, box);
+    return;
+  }
   if (name === 'Jelly') {
     drawJellyTexture(ctx, box);
     return;
@@ -165,7 +144,6 @@ function drawClayTexture(ctx, box, name) {
     Bread: '#d075274f',
     Sponge: '#f5c24667',
     Glass: '#87cddc4a',
-    Wood: '#935e394d',
   };
   ctx.save();
   ctx.clip();
@@ -199,6 +177,49 @@ function drawClayTexture(ctx, box, name) {
     ctx.strokeStyle = '#8f431f42';
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+let woodSurface;
+
+function drawWoodSurface(ctx, box) {
+  if (!woodSurface) {
+    woodSurface = document.createElement('canvas');
+    woodSurface.width = 640;
+    woodSurface.height = 420;
+    const grain = woodSurface.getContext('2d');
+    const width = woodSurface.width;
+    const height = woodSurface.height;
+    const base = grain.createLinearGradient(0, 0, width, height);
+    base.addColorStop(0, '#e3b987');
+    base.addColorStop(0.5, '#bb885f');
+    base.addColorStop(1, '#986846');
+    grain.fillStyle = base;
+    grain.fillRect(0, 0, width, height);
+    for (let row = -30; row < height + 30; row += 3) {
+      const ring = Math.sin(row * 0.095 + Math.sin(row * 0.055) * 0.8);
+      grain.strokeStyle = ring > 0.15 ? '#744b3662' : '#f5ca966b';
+      grain.lineWidth = 0.55 + 0.8 * Math.abs(ring);
+      grain.beginPath();
+      for (let x = 0; x <= width; x += 4) {
+        const u = x / width;
+        const y =
+          row +
+          13 * Math.sin(u * 5 + row * 0.009) +
+          5 * Math.sin(u * 10 + row * 0.017) +
+          2.5 * Math.sin(u * 17 + row * 0.026) +
+          u * 16;
+        if (!x) grain.moveTo(x, y);
+        else grain.lineTo(x, y);
+      }
+      grain.stroke();
+    }
+  }
+
+  ctx.save();
+  ctx.clip();
+  ctx.globalAlpha = 0.88;
+  ctx.drawImage(woodSurface, box.minX, box.minY, box.w, box.h);
   ctx.restore();
 }
 

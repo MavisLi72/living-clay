@@ -322,7 +322,7 @@ function touchSample(name, take) {
   const identifier = `${name.toLowerCase()}-${take}`;
   if (!touchSoundBuffers.has(identifier)) {
     const loading = fetch(
-      `sounds/${identifier}.wav${name === 'Wood' ? '?v=knocks-1' : ''}`,
+      `sounds/${identifier}.wav${['Wood', 'Sponge', 'Bread'].includes(name) ? '?v=material-recordings-1' : ''}`,
     )
       .then((response) => {
         if (!response.ok) throw new Error('Could not load clay sound.');
@@ -349,7 +349,8 @@ async function playTouchSound() {
   if (
     soundContext?.state !== 'running' ||
     !touchSoundsOn() ||
-    millis() - lastTouchSound < (surfaceTexture === 'Wood' ? 390 : 255)
+    millis() - lastTouchSound <
+      (['Wood', 'Sponge', 'Bread'].includes(surfaceTexture) ? 470 : 255)
   )
     return;
   lastTouchSound = millis();
