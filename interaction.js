@@ -5,6 +5,7 @@ let lastKneadAt = 0;
 let lastMoistureFrame = 0;
 let waterDrag = null;
 let speech = null;
+let lastSpeechSide = -1;
 let lastClayLine = -Infinity;
 let soundContext;
 let soundNoise;
@@ -156,7 +157,7 @@ function drawDryClay(ctx, box) {
 }
 
 function speakClay(line) {
-  speech = { line, at: millis() };
+  speech = { line, at: millis(), preferred: (lastSpeechSide + 1) % 4 };
   document.getElementById('clay-speech').textContent = line;
 }
 
@@ -167,6 +168,50 @@ function respondToKnead() {
   lastClayLine = now;
   const lines = messages[Math.max(0, dialogueLevel)];
   speakClay(lines[dialogueIndex++ % lines.length]);
+}
+
+function placeSpeechBubble(box, w, h, preferred) {
+  const gap = 23;
+  const gutter = 18;
+  const floor = height - 112 - gutter;
+  const centerX = constrain(
+    clayX + box.cx,
+    gutter + w / 2,
+    width - gutter - w / 2,
+  );
+  const centerY = constrain(clayY + box.cy - h / 2, gutter, floor - h);
+  const positions = [
+    { x: centerX, y: clayY + box.minY - h - gap },
+    { x: clayX + box.maxX + w / 2 + gap, y: centerY },
+    { x: centerX, y: clayY + box.maxY + gap },
+    { x: clayX + box.minX - w / 2 - gap, y: centerY },
+  ];
+  const element = video?.elt;
+  const previewBottom =
+    cameraOn && element?.videoWidth
+      ? 15 + (174 * element.videoHeight) / element.videoWidth + gutter
+      : 0;
+  for (let step = 0; step < 4; step++) {
+    const side = (preferred + step) % 4;
+    const { x, y } = positions[side];
+    const abovePreview = x + w / 2 < width - 199 || y >= previewBottom;
+    const top = !abovePreview && (side === 1 || side === 3) ? previewBottom : y;
+    if (
+      (abovePreview || top !== y) &&
+      x - w / 2 >= gutter &&
+      x + w / 2 <= width - gutter &&
+      top >= gutter &&
+      top + h <= floor
+    ) {
+      return { x, y: top, side };
+    }
+  }
+  // A piece can fill the entire studio. The footer stays clear of its silhouette.
+  return {
+    x: constrain(centerX, gutter + w / 2, width - w / 2 - 150),
+    y: height - h - 15,
+    side: 4,
+  };
 }
 
 function drawSpeechBubble() {
@@ -198,21 +243,37 @@ function drawSpeechBubble() {
   }
   const w = Math.max(112, ...lines.map((line) => textWidth(line) + 30));
   const boxHeight = 24 + 20 * lines.length;
-  const x = constrain(clayX + box.cx, w / 2 + 12, width - w / 2 - 12);
-  const above = clayY + box.minY;
-  const y =
-    above > 88
-      ? above - boxHeight - 14
-      : constrain(clayY + box.cy - 65, 22, height - 206);
+  const preferred = fired ? (line === 'Hi, friend!' ? 1 : 3) : speech.preferred;
+  const placement = placeSpeechBubble(box, w, boxHeight, preferred);
+  if (!fired && placement.side < 4) lastSpeechSide = placement.side;
   const age = fired ? 250 : millis() - speech.at;
-  const nudge = calmMotion.matches ? 0 : 8 * (1 - constrain(age / 175, 0, 1));
-  translate(x, y + nudge);
+  const nudge = calmMotion.matches ? 0 : 5 * (1 - constrain(age / 175, 0, 1));
+  const { x, y, side } = placement;
+  translate(
+    x + (side === 1 ? nudge : side === 3 ? -nudge : 0),
+    y + (side === 2 ? nudge : -nudge),
+  );
   stroke('#d2bfaa');
   strokeWeight(1);
   fill('#fff9ed');
   rect(-w / 2, 0, w, boxHeight, 12);
   noStroke();
-  triangle(-8, boxHeight - 2, 8, boxHeight - 2, 0, boxHeight + 9);
+  if (side === 0 || side === 2) {
+    const base = side === 0 ? boxHeight - 2 : 2;
+    const tip = side === 0 ? boxHeight + 9 : -9;
+    triangle(-8, base, 8, base, 0, tip);
+  } else if (side === 1 || side === 3) {
+    const base = side === 1 ? -w / 2 + 2 : w / 2 - 2;
+    const tip = side === 1 ? -w / 2 - 9 : w / 2 + 9;
+    triangle(
+      base,
+      boxHeight / 2 - 7,
+      base,
+      boxHeight / 2 + 7,
+      tip,
+      boxHeight / 2,
+    );
+  }
   fill('#54443a');
   textAlign(CENTER, CENTER);
   for (const [i, row] of lines.entries()) text(row, 0, 22 + i * 20);
