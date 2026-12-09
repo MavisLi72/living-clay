@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Living Clay</title>
+    <meta name="living-room-api" content="" />
     <script src="https://cdn.jsdelivr.net/npm/p5@2.0.5/lib/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
     <link rel="stylesheet" href="style.css" />
@@ -18,6 +19,9 @@
         <div id="texture-menu" role="group" aria-label="Textures"></div>
       </details>
     </div>
+    <button id="visit-room" class="quiet-button" type="button">
+      Clay Room
+    </button>
     <p class="note" id="status" role="status">
       Pinch an edge or drag it with your mouse.
     </p>
@@ -63,6 +67,43 @@
         </div>
       </section>
     </main>
+    <div id="final-clay-actions" class="controls" hidden>
+      <button id="room-enter" class="primary-button" type="button">
+        Enter the Clay Room
+      </button>
+      <button id="download-clay" type="button">Download Your Clay</button>
+      <button id="create-clay" type="button">Create Another Clay</button>
+    </div>
+    <dialog id="living-room" aria-labelledby="room-title">
+      <div class="room-header">
+        <h2 id="room-title">Clay Room</h2>
+        <button id="room-back" type="button">Back to studio</button>
+      </div>
+      <p id="room-status" role="status"></p>
+      <div id="room-floor" aria-label="Clay friends"></div>
+    </dialog>
+    <dialog id="join-room" aria-labelledby="join-title">
+      <form id="join-room-form">
+        <h2 id="join-title">Name your clay</h2>
+        <label for="clay-name">Clay name</label>
+        <input
+          id="clay-name"
+          name="name"
+          maxlength="24"
+          required
+          autocomplete="off"
+        />
+        <label class="room-consent">
+          <input type="checkbox" required />
+          <span id="room-consent-copy"></span>
+        </label>
+        <p id="join-error" role="status"></p>
+        <div class="controls">
+          <button class="primary-button" type="submit">Join the room</button>
+          <button id="join-close" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <button id="music-toggle" type="button" aria-pressed="false">
       Music off
     </button>
@@ -73,6 +114,7 @@
     <audio id="studio-music" src="studio-loop.wav" loop preload="none"></audio>
     <script src="finishes.js"></script>
     <script src="interaction.js"></script>
+    <script src="room.js"></script>
     <script src="sketch.js"></script>
   </body>
 </html>

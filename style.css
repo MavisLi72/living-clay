@@ -268,3 +268,117 @@ button:disabled {
 #lesson-progress:empty {
   display: none;
 }
+
+.quiet-button {
+  padding: 5px 11px;
+  background: transparent;
+}
+.primary-button {
+  background: #3f5c50;
+  color: #fff9ec;
+  border-color: #3f5c50;
+}
+.primary-button:hover {
+  background: #334f44;
+}
+#living-room,
+#join-room {
+  max-width: calc(100% - 20px);
+  color: #665748;
+  background: #f4efe5;
+  border-radius: 20px;
+  border: 1px solid #d8c9b7;
+  box-shadow: 0 20px 72px #3f302a32;
+  padding: 18px;
+}
+dialog::backdrop {
+  background: #3f342d61;
+}
+#living-room {
+  width: 930px;
+}
+.room-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.room-header h2,
+#join-title {
+  font-weight: 400;
+  font-size: clamp(22px, 5vw, 34px);
+  margin: 0 0 3px;
+}
+#room-status {
+  text-align: left;
+  font:
+    13px Arial,
+    sans-serif;
+  margin: 8px 0 13px;
+  min-height: 1em;
+}
+#room-floor {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+  min-height: clamp(270px, 52vh, 460px);
+  padding: 15px;
+  gap: 14px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #eee5d6 0%, #e8ddcc 45%, #ded0bb 100%);
+}
+.room-clay {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0 0;
+}
+.room-clay canvas {
+  width: min(100%, 140px);
+}
+.room-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+#join-room {
+  width: 390px;
+  text-align: left;
+}
+#join-room form > label {
+  display: block;
+  margin: 12px 0 4px;
+}
+#clay-name {
+  width: 100%;
+  font: inherit;
+  padding: 8px;
+  background: #fff9ec;
+  border: 1px solid #bcae9c;
+  border-radius: 6px;
+}
+.room-consent {
+  font-size: 14px;
+}
+#join-error {
+  min-height: 1em;
+  font-size: 13px;
+  color: #854734;
+}
+@media (max-width: 600px) {
+  #room-floor {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 8px;
+  }
+  .room-name {
+    font-size: 12px;
+  }
+  #living-room {
+    padding: 10px;
+  }
+}

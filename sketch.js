@@ -119,6 +119,7 @@ function setup() {
   setupTextureMenu();
   setupStudioMusic();
   setupTouchSounds();
+  setupRoom();
   resetClay();
   const saved = readFinishedClay();
   if (saved && saved.restarted !== true) {
@@ -291,6 +292,7 @@ function updateStudioControls() {
   document.getElementById('redo').disabled =
     !canUseHistory() || !redoStack.length;
   updatePotteryControls();
+  updateRoomControls();
   document.getElementById('studio-controls').hidden = finished;
   document.getElementById('throw-guide').hidden =
     !throwState || Boolean(throwState.flight);
@@ -515,8 +517,11 @@ function traceClay(ctx, shape = points) {
 function drawClay() {
   push();
   translate(clayX, clayY);
+  renderClayBody(drawingContext);
+  pop();
+}
+function renderClayBody(ctx) {
   let b = bounds(),
-    ctx = drawingContext,
     g = ctx.createRadialGradient(
       b.cx - b.w * 0.23,
       b.cy - b.h * 0.27,
@@ -549,7 +554,6 @@ function drawClay() {
     traceClay(ctx);
     drawDryClay(ctx, b);
   }
-  pop();
 }
 function drawShadow() {
   const { cx, cy, w, maxY } = bounds();
@@ -1537,6 +1541,7 @@ function updatePotteryControls() {
   document.getElementById('help').disabled =
     Boolean(throwState) || potteryStage !== 'shape';
   const finish = document.getElementById('finish');
+  finish.hidden = finished && potteryStage === 'fired';
   finish.disabled =
     Boolean(throwState) || Boolean(lesson) || potteryStage === 'firing';
   finish.textContent = finished
