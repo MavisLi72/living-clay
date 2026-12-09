@@ -1326,9 +1326,18 @@ function pointerOnClay(x, y) {
 }
 
 function mousePressed(event) {
-  if (finished || lesson === 'welcome') return;
   if (event && (event.button !== 0 || !event.target?.matches('#studio canvas')))
     return;
+  if (finished) {
+    if (
+      potteryStage === 'fired' &&
+      pointerOnClay(mouseX - clayX, mouseY - clayY)
+    ) {
+      firedGreetingAt = millis();
+    }
+    return;
+  }
+  if (lesson === 'welcome') return;
   if (mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height - 112)
     return;
   if (throwState) {
@@ -1470,6 +1479,7 @@ let glazePinching = false;
 let kilnGrab = null;
 let firingStarted = 0;
 let kilnExitAt = 0;
+let firedGreetingAt = -Infinity;
 let kneadCredit = 0;
 
 function glazeCSS(hue, saturation, lightness) {
@@ -1517,6 +1527,7 @@ function resetPottery() {
   surfaceTexture = 'Clay';
   firingStarted = 0;
   kilnExitAt = 0;
+  firedGreetingAt = -Infinity;
   kneadCredit = 0;
 }
 
@@ -2000,7 +2011,11 @@ function firedDanceTime() {
 function drawFiredCharacter() {
   const { box, face, faceScale, arms, legs } = firedCharacterLayout();
   const time = firedDanceTime();
-  const wave = !calmMotion.matches && time < 1450;
+  const greetingAge = millis() - firedGreetingAt;
+  const wave = time < 1450 || greetingAge < 1450;
+  const waveOscillation = calmMotion.matches
+    ? 0
+    : sin((greetingAge < 1450 ? greetingAge : time) / 70);
   const dancing = !calmMotion.matches && time >= 1450 && time < 4150;
   const beat = dancing ? ((time - 1450) * TWO_PI) / 590 : 0;
   const envelope = dancing ? sin((PI * (time - 1450)) / 2700) : 0;
@@ -2025,9 +2040,9 @@ function drawFiredCharacter() {
     const side = i === 0 ? -1 : 1;
     const lifted = i === 1 && wave;
     const wristX =
-      anchor.x + side * (armReach + (lifted ? 6 * sin(time / 70) : 6 * sway));
+      anchor.x + side * (armReach + (lifted ? 6 * waveOscillation : 6 * sway));
     const wristY =
-      anchor.y + (lifted ? -54 + 6 * sin(time / 70) : 12 - side * sway * 25);
+      anchor.y + (lifted ? -54 + 6 * waveOscillation : 12 - side * sway * 25);
     bezier(
       anchor.x,
       anchor.y,

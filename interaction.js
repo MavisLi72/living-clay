@@ -226,7 +226,7 @@ function drawSpeechBubble() {
   )
     return;
   const line = fired
-    ? firedDanceTime() < 4150
+    ? firedDanceTime() < 4150 || millis() - firedGreetingAt < 1850
       ? 'Hi, friend!'
       : 'We made this!'
     : speech.line;

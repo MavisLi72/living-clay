@@ -397,3 +397,10 @@ dialog::backdrop {
     padding: 10px;
   }
 }
+
+.room-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: end;
+}

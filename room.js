@@ -5,6 +5,7 @@ let roomResumeCamera = false;
 let activeVisitorId = null;
 let joining = false;
 let roomAnimation;
+let roomWalkPreference = null;
 
 function roomEndpoint() {
   return document.querySelector('meta[name="living-room-api"]').content.trim();
@@ -155,12 +156,23 @@ function setRoomStatus(message) {
   document.getElementById('room-status').textContent = message;
 }
 
+function roomWalks() {
+  return roomWalkPreference ?? !calmMotion.matches;
+}
+
+function syncRoomMotion() {
+  const button = document.getElementById('room-motion');
+  const walking = roomWalks();
+  button.textContent = walking ? 'Pause walking' : 'Start walking';
+}
+
 function showRoom() {
   const dialog = document.getElementById('living-room');
   if (dialog.open) return;
   roomResumeCamera = !finished && (cameraOn || cameraStarting);
   if (cameraOn || cameraStarting) stopCamera();
   dialog.showModal();
+  syncRoomMotion();
   if (!roomEndpoint()) {
     renderRoom(localRoom(), true);
     return;
@@ -208,6 +220,7 @@ function renderRoom(entries, local) {
     card.type = 'button';
     card.className = 'room-clay';
     card.setAttribute('aria-label', 'Greet ' + entry.name);
+    card.title = 'Click to say hi';
     name.className = 'room-name';
     name.textContent = entry.name;
     greeting.className = 'room-greeting';
@@ -232,6 +245,11 @@ function renderRoom(entries, local) {
       pose: null,
     };
     body.src = entry.body;
+    card.onpointerenter = (event) => {
+      if (event.pointerType !== 'mouse') return;
+      actor.move = null;
+      actor.restedUntil = Math.max(actor.restedUntil, performance.now() + 420);
+    };
     card.onclick = () => {
       actor.waveAt = performance.now();
       actor.restedUntil = actor.waveAt + 2350;
@@ -249,14 +267,14 @@ function renderRoom(entries, local) {
   if (!actors.length) return;
 
   function animate(time) {
-    const reduced = calmMotion.matches;
+    const walking = roomWalks();
     let greetingVisible = false;
     for (const actor of actors) {
       const waveAge = time - actor.waveAt;
       const greeting = waveAge < 1850;
       greetingVisible ||= greeting;
       actor.greeting.hidden = !greeting;
-      if (reduced) {
+      if (!walking) {
         actor.move = null;
       } else if (!actor.move && !greeting && time > actor.restedUntil) {
         const targetX = Math.random();
@@ -294,7 +312,12 @@ function renderRoom(entries, local) {
           Math.max(0, floor.clientHeight - actor.card.offsetHeight - 36);
       actor.card.style.transform = `translate(${left}px, ${top - Math.abs(step) * 3}px)`;
       actor.card.style.zIndex = String(Math.round(top));
-      const wave = waveAge < 1350 && !reduced ? Math.sin(waveAge / 60) : null;
+      const wave =
+        waveAge < 1350
+          ? calmMotion.matches
+            ? 0
+            : Math.sin(waveAge / 60)
+          : null;
       const pose = `${step.toFixed(1)}:${wave?.toFixed(1) ?? ''}`;
       if (
         actor.body.complete &&
@@ -379,6 +402,10 @@ async function joinRoom(event) {
 }
 
 function setupRoom() {
+  document.getElementById('room-motion').onclick = () => {
+    roomWalkPreference = !roomWalks();
+    syncRoomMotion();
+  };
   document.getElementById('visit-room').onclick = showRoom;
   document.getElementById('room-back').onclick = () =>
     document.getElementById('living-room').close();
