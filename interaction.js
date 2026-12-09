@@ -1,5 +1,5 @@
-const dryDelay = 25000;
-const dryDuration = 75000;
+const dryDelay = 15000;
+const dryDuration = 45000;
 let moistureLoss = 0;
 let lastKneadAt = 0;
 let lastMoistureFrame = 0;
