@@ -154,6 +154,9 @@ function setup() {
   window.addEventListener('blur', () => {
     releaseStudioInput();
   });
+  for (const event of ['pointermove', 'pointerdown', 'keydown', 'click']) {
+    window.addEventListener(event, notePotteryActivity, { passive: true });
+  }
   if (!finished) startCamera();
 }
 function setStatus(message) {
@@ -441,7 +444,29 @@ function stopCamera() {
   }
   clearTracking();
 }
+let potteryIdleSince = 0;
+let lastIdleHandPoints = [];
+
+function notePotteryActivity() {
+  potteryIdleSince = millis();
+  document.getElementById('finish').classList.remove('idle-hint');
+}
+
+function updatePotteryIdle() {
+  const button = document.getElementById('finish');
+  const ready = !button.disabled && !button.hidden && !finished &&
+    !lesson && !throwState && !document.hidden &&
+    !document.getElementById('living-room').open &&
+    (potteryStage === 'shape' || potteryStage === 'glaze');
+  if (!ready) {
+    notePotteryActivity();
+    return;
+  }
+  button.classList.toggle('idle-hint', millis() - potteryIdleSince >= 10000);
+}
+
 function draw() {
+  updatePotteryIdle();
   background('#e8ddcc');
   if (
     cameraOn &&
@@ -791,6 +816,14 @@ function gotHands(results, error) {
   }
   hands = (results || []).filter(validHand).slice(0, 2);
   lastDetection = millis();
+  const fingertips = hands.flatMap(hand =>
+    [4, 8].map(index => mapFinger(hand.keypoints[index])),
+  );
+  if (fingertips.length !== lastIdleHandPoints.length ||
+      fingertips.some((point, i) => point.dist(lastIdleHandPoints[i]) >= 8)) {
+    lastIdleHandPoints = fingertips;
+    if (hands.length) notePotteryActivity();
+  }
   if (throwState) {
     trackTossHands();
     return;
@@ -1527,6 +1560,7 @@ function updatePotteryControls() {
   document.getElementById('help').disabled =
     Boolean(throwState) || potteryStage !== 'shape';
   const finish = document.getElementById('finish');
+  finish.dataset.stage = potteryStage;
   finish.hidden = finished && potteryStage === 'fired';
   finish.disabled =
     Boolean(throwState) || Boolean(lesson) || potteryStage === 'firing';
@@ -1909,6 +1943,29 @@ function drawKiln() {
 }
 
 function drawPotteryPointer() {
+  const cursor = document.getElementById('glaze-hand-cursor');
+  const palette = document.getElementById('glaze-palette');
+  const previous = palette.querySelector('.hand-target');
+  let shade = -1;
+  if (glazePointer && potteryStage === 'glaze' && !lesson && !throwState) {
+    const bounds = document.querySelector('#studio canvas').getBoundingClientRect();
+    const wheel = palette.getBoundingClientRect();
+    const x = bounds.left + glazePointer.x * bounds.width / width - wheel.left;
+    const y = bounds.top + glazePointer.y * bounds.height / height - wheel.top;
+    cursor.hidden = x < 0 || y < 0 || x > wheel.width || y > wheel.height;
+    if (!cursor.hidden) {
+      cursor.style.left = x + 'px';
+      cursor.style.top = y + 'px';
+      shade = glazeSwatchAt(glazePointer);
+    }
+  } else {
+    cursor.hidden = true;
+  }
+  const target = palette.children[shade];
+  if (previous !== target) {
+    previous?.classList.remove('hand-target');
+    target?.classList.add('hand-target');
+  }
   if (!glazePointer || potteryStage === 'firing') return;
   push();
   stroke('#fffaf0');
