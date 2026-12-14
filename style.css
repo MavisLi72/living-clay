@@ -174,7 +174,7 @@ button:disabled {
   z-index: 1;
   top: 8%;
   left: 5%;
-  width: clamp(84px, 18%, 150px);
+  width: clamp(100px, 19%, 168px);
   pointer-events: none;
 }
 #glaze-palette {
@@ -197,7 +197,7 @@ button:disabled {
 }
 #glaze-palette button {
   position: absolute;
-  width: 20%;
+  width: 17%;
   aspect-ratio: 1;
   padding: 0;
   border: 1px solid #fff7ea;

@@ -5,7 +5,9 @@ let roomResumeCamera = false;
 let activeVisitorId = null;
 let joining = false;
 let roomAnimation;
-let roomWalkPreference = null;
+const ROOM_SIZE = 10;
+let roomNumber = 1;
+let roomCount = 1;
 
 function roomEndpoint() {
   return document.querySelector('meta[name="living-room-api"]').content.trim();
@@ -14,7 +16,7 @@ function roomEndpoint() {
 function localRoom() {
   try {
     const entries = JSON.parse(localStorage.getItem(LOCAL_ROOM_KEY));
-    return Array.isArray(entries) ? entries.slice(-10) : [];
+    return Array.isArray(entries) ? entries : [];
   } catch {
     return [];
   }
@@ -156,14 +158,24 @@ function setRoomStatus(message) {
   document.getElementById('room-status').textContent = message;
 }
 
-function roomWalks() {
-  return roomWalkPreference ?? !calmMotion.matches;
+function showRoomPage(residents, number, total, local) {
+  roomCount = total;
+  roomNumber = number;
+  document.getElementById('room-title').textContent = 'Clay Room ' + number;
+  document.getElementById('room-next').disabled = total < 2;
+  renderRoom(residents, local);
 }
 
-function syncRoomMotion() {
-  const button = document.getElementById('room-motion');
-  const walking = roomWalks();
-  button.textContent = walking ? 'Pause walking' : 'Start walking';
+function loadRoomPage() {
+  if (roomEndpoint()) {
+    refreshRoom();
+    return;
+  }
+  const entries = localRoom();
+  const total = Math.max(1, Math.ceil(entries.length / ROOM_SIZE));
+  const number = Math.min(roomNumber, total);
+  const offset = (number - 1) * ROOM_SIZE;
+  showRoomPage(entries.slice(offset, offset + ROOM_SIZE), number, total, true);
 }
 
 function showRoom() {
@@ -172,13 +184,7 @@ function showRoom() {
   roomResumeCamera = !finished && (cameraOn || cameraStarting);
   if (cameraOn || cameraStarting) stopCamera();
   dialog.showModal();
-  syncRoomMotion();
-  if (!roomEndpoint()) {
-    renderRoom(localRoom(), true);
-    return;
-  }
-  setRoomStatus('Opening the room…');
-  refreshRoom();
+  loadRoomPage();
 }
 
 function closeRoom() {
@@ -190,15 +196,24 @@ function closeRoom() {
 
 async function refreshRoom() {
   const controller = new AbortController();
+  roomRequest?.abort();
   roomRequest = controller;
+  const next = document.getElementById('room-next');
+  next.disabled = true;
+  cancelAnimationFrame(roomAnimation);
+  setRoomStatus('Opening the room…');
   try {
-    const response = await fetch(roomEndpoint(), { signal: controller.signal });
+    const endpoint = new URL(roomEndpoint(), location.href);
+    endpoint.searchParams.set('room', roomNumber);
+    const response = await fetch(endpoint, { signal: controller.signal });
     if (!response.ok) throw new Error('Room request failed.');
-    const { residents } = await response.json();
-    if (!controller.signal.aborted) renderRoom(residents.slice(-10), false);
+    const { residents, room = 1, totalRooms = 1 } = await response.json();
+    if (!controller.signal.aborted) showRoomPage(residents, room, totalRooms, false);
   } catch (error) {
-    if (!controller.signal.aborted)
+    if (!controller.signal.aborted) {
+      next.disabled = roomCount < 2;
       setRoomStatus('The room is temporarily unavailable.');
+    }
   } finally {
     if (roomRequest === controller) roomRequest = null;
   }
@@ -267,7 +282,7 @@ function renderRoom(entries, local) {
   if (!actors.length) return;
 
   function animate(time) {
-    const walking = roomWalks();
+    const walking = !calmMotion.matches;
     let greetingVisible = false;
     for (const actor of actors) {
       const waveAge = time - actor.waveAt;
@@ -385,11 +400,14 @@ async function joinRoom(event) {
             : 'Could not add your clay. Try again.',
         );
       }
+      const { room = 1 } = await response.json();
+      roomNumber = room;
     } else {
       const entries = localRoom();
       if (!entries.some((previous) => previous.id === entry.id))
         entries.push(entry);
-      localStorage.setItem(LOCAL_ROOM_KEY, JSON.stringify(entries.slice(-10)));
+      localStorage.setItem(LOCAL_ROOM_KEY, JSON.stringify(entries));
+      roomNumber = Math.floor(entries.findIndex(previous => previous.id === entry.id) / ROOM_SIZE) + 1;
     }
     document.getElementById('join-room').close();
     showRoom();
@@ -402,9 +420,9 @@ async function joinRoom(event) {
 }
 
 function setupRoom() {
-  document.getElementById('room-motion').onclick = () => {
-    roomWalkPreference = !roomWalks();
-    syncRoomMotion();
+  document.getElementById('room-next').onclick = () => {
+    roomNumber = roomNumber % roomCount + 1;
+    loadRoomPage();
   };
   document.getElementById('visit-room').onclick = showRoom;
   document.getElementById('room-back').onclick = () =>

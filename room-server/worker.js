@@ -162,29 +162,34 @@ export class LivingRoom {
 
   async fetch(request) {
     if (request.method === 'GET') {
-      const version = String(
-        this.sql
-          .exec('SELECT COALESCE(MAX(seq), 0) AS seq FROM residents')
-          .one().seq,
-      );
-      const after = new URL(request.url).searchParams.get('after');
-      if (after === version) return reply({ version, unchanged: true });
+      const { seq, count } = this.sql
+        .exec('SELECT COALESCE(MAX(seq), 0) AS seq, COUNT(*) AS count FROM residents')
+        .one();
+      const params = new URL(request.url).searchParams;
+      const totalRooms = Math.max(1, Math.ceil(count / MAX_ROOM));
+      const requestedRoom = Math.trunc(Number(params.get('room'))) || 1;
+      const room = Math.max(1, Math.min(totalRooms, requestedRoom));
+      const version = String(seq);
+      if (params.get('after') === version)
+        return reply({ version, room, totalRooms, unchanged: true });
       const residents = this.sql
-        .exec('SELECT clay FROM residents ORDER BY seq')
+        .exec('SELECT clay FROM residents ORDER BY seq LIMIT ? OFFSET ?', MAX_ROOM, (room - 1) * MAX_ROOM)
         .toArray()
         .map((row) => JSON.parse(row.clay));
-      return reply({ version, residents });
+      return reply({ version, room, totalRooms, residents });
     }
     if (!request.headers.get('Content-Type')?.startsWith('application/json'))
       return reply({ error: 'JSON required.' }, 415);
     const clay = validate(await boundedJson(request));
     if (!clay) return reply({ error: 'Invalid clay.' }, 400);
 
-    if (
-      this.sql.exec('SELECT seq FROM residents WHERE id = ?', clay.id).toArray()
-        .length
-    )
-      return reply({ id: clay.id });
+    const existing = this.sql.exec('SELECT seq FROM residents WHERE id = ?', clay.id).toArray()[0];
+    if (existing) {
+      const { count } = this.sql.exec(
+        'SELECT COUNT(*) AS count FROM residents WHERE seq <= ?', existing.seq,
+      ).one();
+      return reply({ id: clay.id, room: Math.ceil(count / MAX_ROOM) });
+    }
     const source = request.headers.get('CF-Connecting-IP');
     const now = Date.now();
     for (const [address, timestamp] of this.lastPost) {
@@ -193,17 +198,15 @@ export class LivingRoom {
     if (source && this.lastPost.has(source))
       return reply({ error: 'Slow down and try again.' }, 429);
     if (source) this.lastPost.set(source, now);
-    this.ctx.storage.transactionSync(() => {
+    const room = this.ctx.storage.transactionSync(() => {
       this.sql.exec(
         'INSERT INTO residents (id, clay) VALUES (?, ?)',
         clay.id,
         JSON.stringify(clay),
       );
-      this.sql.exec(
-        'DELETE FROM residents WHERE seq NOT IN (SELECT seq FROM residents ORDER BY seq DESC LIMIT ?)',
-        MAX_ROOM,
-      );
+      const { count } = this.sql.exec('SELECT COUNT(*) AS count FROM residents').one();
+      return Math.ceil(count / MAX_ROOM);
     });
-    return reply({ id: clay.id }, 201);
+    return reply({ id: clay.id, room }, 201);
   }
 }

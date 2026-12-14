@@ -1470,6 +1470,9 @@ const glazeColors = [
   ['Lagoon', 199, 72, 50],
   ['Iris', 260, 65, 63],
   ['Berry', 322, 63, 56],
+  ['White', 0, 0, 98],
+  ['Black', 0, 0, 8],
+  ['Brown', 23, 54, 34],
 ];
 const kiln = { x: 725, y: 285, entryWidth: 170, entryHeight: 150 };
 const firingDuration = 3100;
@@ -1498,12 +1501,12 @@ function setupGlazes() {
   const palette = document.getElementById('glaze-palette');
   glazeColors.forEach(([name, ...colorValues], index) => {
     const button = document.createElement('button');
-    const angle = (index * Math.PI) / 4 - Math.PI / 2;
+    const angle = (index * 2 * Math.PI) / glazeColors.length - Math.PI / 2;
     button.type = 'button';
     button.title = name;
     button.setAttribute('aria-label', name);
-    button.style.left = `${50 + Math.cos(angle) * 35}%`;
-    button.style.top = `${50 + Math.sin(angle) * 35}%`;
+    button.style.left = `${50 + Math.cos(angle) * 37}%`;
+    button.style.top = `${50 + Math.sin(angle) * 37}%`;
     button.style.backgroundColor = glazeCSS(...colorValues);
     button.onclick = () => chooseGlaze(index);
     palette.append(button);
