@@ -419,16 +419,47 @@ dialog::backdrop {
   justify-content: end;
 }
 
-#glaze-color-hint {
-  color: #5f4e3c;
-  margin: 7px auto 0;
-  padding: 4px 2px;
-  border: 1px solid #d3bfa5;
-  background: #fff6e7;
-  border-radius: 9px;
-  font:
-    12px/1.25 Arial,
-    sans-serif;
+#glaze-intensity {
+  appearance: none;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 5px 0 0;
+  padding: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ew-resize;
+}
+#glaze-intensity::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #fff6e7, var(--selected-glaze));
+  box-shadow: 0 0 0 1px #b79d87;
+}
+#glaze-intensity::-moz-range-track {
+  height: 6px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #fff6e7, var(--selected-glaze));
+  box-shadow: 0 0 0 1px #b79d87;
+}
+#glaze-intensity::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 2px solid #805541;
+  background: #fff9ed;
+}
+#glaze-intensity::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #805541;
+  background: #fff9ed;
 }
 #studio-controls.show-tool-hints #reset,
 #studio-controls.show-tool-hints #textures summary {

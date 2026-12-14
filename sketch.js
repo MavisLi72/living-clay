@@ -1487,6 +1487,8 @@ let glazePrevious = null;
 let glazePointer = null;
 let paintMouseDown = false;
 let glazePinching = false;
+let glazeIntensityGrab = null;
+const defaultGlazeIntensity = 65;
 let kilnGrab = null;
 let firingStarted = 0;
 let kilnExitAt = 0;
@@ -1522,13 +1524,14 @@ function chooseGlaze(index) {
   [...palette.children].forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === index));
   });
-  palette.style.setProperty(
+  palette.parentElement.style.setProperty(
     '--selected-glaze',
     glazeCSS(...glazeColors[index].slice(1)),
   );
 }
 
 function resetPottery() {
+  document.getElementById('glaze-intensity').value = defaultGlazeIntensity;
   potteryStage = 'shape';
   shapeHint = true;
   kilnHint = true;
@@ -1546,6 +1549,7 @@ function releasePotteryInput() {
   glazePrevious = null;
   glazePointer = null;
   glazePinching = false;
+  glazeIntensityGrab = null;
   kilnGrab = null;
   paintMouseDown = false;
   if (activeEdit === 'paint') activeEdit = null;
@@ -1629,7 +1633,8 @@ function paintAt(x, y, source) {
   if (travel < 3) return;
   recordEdit('paint');
   const from = travel < 95 ? previous : { x: px, y: py };
-  glazeStrokes.push([from.x, from.y, px, py, glazeSelection, millis()]);
+  const intensity = document.getElementById('glaze-intensity').valueAsNumber;
+  glazeStrokes.push([from.x, from.y, px, py, glazeSelection, millis(), intensity]);
   glazePrevious = { x: px, y: py, source };
 }
 
@@ -1683,14 +1688,21 @@ function renderGlazeLayer(box) {
   // Draw a run of one color as a single stroke, avoiding dark seams between samples.
   for (let start = 0; start < glazeStrokes.length;) {
     const shade = glazeStrokes[start][4];
+    const intensity = glazeStrokes[start][6];
     let end = start + 1;
-    while (end < glazeStrokes.length && glazeStrokes[end][4] === shade) end++;
+    while (end < glazeStrokes.length) {
+      const [ax, ay, bx, by, nextShade, , nextIntensity] = glazeStrokes[end];
+      if (nextShade !== shade || intensity !== nextIntensity ||
+          (intensity !== undefined && ax === bx && ay === by)) break;
+      end++;
+    }
     layer.strokeStyle =
       firedColors?.[shade] || glazeCSS(...glazeColors[shade].slice(1));
 
+    const strength = intensity === undefined ? 1 : lerp(0.14, 1.13, intensity / 100);
     for (const [weight, opacity, flow] of [
-      [25, 0.27, 1],
-      [30, 0.62, 0],
+      [25, 0.27 * strength, 1],
+      [30, 0.62 * strength, 0],
     ]) {
       layer.globalAlpha = opacity;
       layer.lineWidth = weight;
@@ -1722,18 +1734,22 @@ function drawGlazes(ctx) {
   ctx.save();
   ctx.clip();
   // Composite the whole glaze once so the texture remains visible even after many passes.
-  ctx.globalAlpha = 0.77;
+  ctx.globalAlpha = 0.86;
   ctx.drawImage(glazeLayer, box.minX, box.minY, box.w, box.h);
   ctx.restore();
 }
 
+function glazeScreenPosition(position) {
+  const box = document.querySelector('#studio canvas').getBoundingClientRect();
+  return {
+    x: box.left + position.x * box.width / width,
+    y: box.top + position.y * box.height / height,
+  };
+}
+
 function glazeSwatchAt(position) {
   const palette = document.getElementById('glaze-palette');
-  const canvasBox = document
-    .querySelector('#studio canvas')
-    .getBoundingClientRect();
-  const x = canvasBox.left + (position.x * canvasBox.width) / width;
-  const y = canvasBox.top + (position.y * canvasBox.height) / height;
+  const { x, y } = glazeScreenPosition(position);
   const wheel = palette.getBoundingClientRect();
   if (
     x < wheel.left - 5 ||
@@ -1758,11 +1774,34 @@ function glazeSwatchAt(position) {
   return nearest;
 }
 
+function moveGlazeIntensity(position, starting) {
+  const slider = document.getElementById('glaze-intensity');
+  const track = slider.getBoundingClientRect();
+  const { x, y } = glazeScreenPosition(position);
+  const thumbInset = 8;
+  const left = track.left + thumbInset;
+  const span = Math.max(1, track.width - thumbInset * 2);
+  const thumb = left + slider.valueAsNumber * span / 100;
+  if (starting && Math.abs(x - thumb) <= 16 &&
+      Math.abs(y - (track.top + track.height / 2)) <= 16) {
+    glazeIntensityGrab = x - thumb;
+  }
+  if (glazeIntensityGrab === null) return false;
+  slider.value = Math.round(constrain((x - glazeIntensityGrab - left) * 100 / span, 0, 100));
+  return true;
+}
+
 function glazeWithHand(hand, tip, thumb) {
   const wasPinching = glazePinching;
   glazePinching = pinchRatio(hand) < (wasPinching ? 0.46 : 0.34);
   const midpoint = { x: (tip.x + thumb.x) / 2, y: (tip.y + thumb.y) / 2 };
   glazePointer = glazePinching ? midpoint : tip;
+  if (!glazePinching) glazeIntensityGrab = null;
+  if (glazePinching && moveGlazeIntensity(midpoint, !wasPinching)) {
+    glazePrevious = null;
+    if (activeEdit === 'paint') activeEdit = null;
+    return;
+  }
   const joints = hand.keypoints3D || hand.keypoints;
   const pointing = jointAngle(joints[5], joints[6], joints[7]) > 137;
   if (glazePinching || !pointing || glazeSwatchAt(tip) >= 0) {
@@ -1951,11 +1990,11 @@ function drawPotteryPointer() {
   const previous = palette.querySelector('.hand-target');
   let shade = -1;
   if (glazePointer && potteryStage === 'glaze' && !lesson && !throwState) {
-    const bounds = document.querySelector('#studio canvas').getBoundingClientRect();
-    const wheel = palette.getBoundingClientRect();
-    const x = bounds.left + glazePointer.x * bounds.width / width - wheel.left;
-    const y = bounds.top + glazePointer.y * bounds.height / height - wheel.top;
-    cursor.hidden = x < 0 || y < 0 || x > wheel.width || y > wheel.height;
+    const tools = palette.parentElement.getBoundingClientRect();
+    const screen = glazeScreenPosition(glazePointer);
+    const x = screen.x - tools.left;
+    const y = screen.y - tools.top;
+    cursor.hidden = x < 0 || y < 0 || x > tools.width || y > tools.height;
     if (!cursor.hidden) {
       cursor.style.left = x + 'px';
       cursor.style.top = y + 'px';
