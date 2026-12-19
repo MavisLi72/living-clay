@@ -391,7 +391,7 @@ dialog::backdrop {
   border: 1px solid #bcae9c;
   border-radius: 6px;
 }
-.room-consent {
+#room-sharing-note {
   font-size: 14px;
 }
 #join-error {

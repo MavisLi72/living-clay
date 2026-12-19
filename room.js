@@ -357,9 +357,9 @@ function showJoinRoom() {
   const form = document.getElementById('join-room-form');
   form.reset();
   document.getElementById('join-error').textContent = '';
-  document.getElementById('room-consent-copy').textContent = roomEndpoint()
-    ? 'I agree to share this clay and its name in the public Clay Room.'
-    : 'I agree to save this clay and its name in the room on this browser.';
+  document.getElementById('room-sharing-note').textContent = roomEndpoint()
+    ? 'Your clay and its name will appear in the public Clay Room.'
+    : 'Your clay will be saved in this browser.';
   document.getElementById('join-room').showModal();
 }
 

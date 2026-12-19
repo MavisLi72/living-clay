@@ -782,7 +782,7 @@ function clearHandControls() {
 function pointAtControl(position) {
   const element = document.elementFromPoint(position.x, position.y);
   const target = element?.closest(
-    'button, summary, input[type="checkbox"], input[type="text"], label.room-consent',
+    'button, summary, input[type="text"]',
   );
   return target?.matches(':disabled, [aria-disabled="true"]') ? null : target;
 }
