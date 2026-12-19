@@ -526,3 +526,18 @@ dialog::backdrop {
     outline-offset: 3px;
   }
 }
+
+#hand-control-pointer {
+  position: fixed;
+  z-index: 10;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff9ed;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #52372c;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+#hand-control-pointer.over-control {
+  background: #b98063c9;
+}

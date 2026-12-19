@@ -157,7 +157,7 @@ function setup() {
   for (const event of ['pointermove', 'pointerdown', 'keydown', 'click']) {
     window.addEventListener(event, notePotteryActivity, { passive: true });
   }
-  if (!finished) startCamera();
+  startCamera();
 }
 function setStatus(message) {
   const label = document.getElementById('status');
@@ -334,7 +334,6 @@ function finishClay() {
   }
   finished = true;
   releaseStudioInput();
-  if (cameraOn || cameraStarting) stopCamera();
   updateStudioControls();
   setStatus('Finished and saved in this browser.');
 }
@@ -363,6 +362,7 @@ function clearTracking() {
   if (throwState?.grab?.source === 'hand') dropTossGrab();
   releasePotteryInput();
   hands = [];
+  clearHandControls();
   handStates.clear();
   cursors = [];
   palmState = null;
@@ -370,7 +370,7 @@ function clearTracking() {
   if (activeEdit === 'pinch' || activeEdit === 'fists') activeEdit = null;
 }
 async function startCamera() {
-  if (cameraStarting || cameraOn || finished) return;
+  if (cameraStarting || cameraOn) return;
   const request = ++cameraRequest;
   cameraStarting = true;
   setStatus('Connecting camera…');
@@ -403,7 +403,7 @@ async function startCamera() {
     cameraOn = true;
     lastDetection = millis();
     handPose.detectStart(video, gotHands);
-    if (potteryStage === 'shape') setStatus('Camera ready. Show your hand.');
+    if (!finished && potteryStage === 'shape') setStatus('Camera ready. Show your hand.');
   } catch (error) {
     if (request !== cameraRequest) return;
     console.warn('Could not start the camera.', error);
@@ -474,7 +474,8 @@ function draw() {
     hands.length
   ) {
     clearTracking();
-    setStatus('Show your hands to the camera.');
+    if (!finished && !document.querySelector('dialog[open]'))
+      setStatus('Show your hands to the camera.');
   }
   updateFiring();
   updateToss();
@@ -746,11 +747,109 @@ function updateDialogue() {
   }
 }
 // Camera coordinates: mirror once and map to the entire canvas.
-function mapFinger(p) {
+function handScreenPosition(point) {
   const vw = video?.elt.videoWidth || 640;
   const vh = video?.elt.videoHeight || 480;
-  return createVector(width * (1 - p.x / vw), (height * p.y) / vh);
+  return {
+    x: (1 - point.x / vw) * window.innerWidth,
+    y: point.y / vh * window.innerHeight,
+  };
 }
+
+function mapFinger(p) {
+  const screen = handScreenPosition(p);
+  const box = drawingContext.canvas.getBoundingClientRect();
+  return createVector(
+    (screen.x - box.left) * width / box.width,
+    (screen.y - box.top) * height / box.height,
+  );
+}
+
+let handControlPointer;
+let pointingHand = null;
+let handControlArmed = false;
+let handControlPressed = false;
+let edgeScrollSince = 0;
+
+function clearHandControls() {
+  pointingHand = null;
+  handControlArmed = false;
+  handControlPressed = false;
+  edgeScrollSince = 0;
+  if (handControlPointer) handControlPointer.hidden = true;
+}
+
+function pointAtControl(position) {
+  const element = document.elementFromPoint(position.x, position.y);
+  const target = element?.closest(
+    'button, summary, input[type="checkbox"], input[type="text"], label.room-consent',
+  );
+  return target?.matches(':disabled, [aria-disabled="true"]') ? null : target;
+}
+
+function trackHandControls() {
+  const hand = hands.find(item => item.handedness === pointingHand) || hands[0];
+  if (!hand) {
+    clearHandControls();
+    return false;
+  }
+  if (hand.handedness !== pointingHand) {
+    clearHandControls();
+    pointingHand = hand.handedness;
+  }
+
+  const tip = handScreenPosition(hand.keypoints[8]);
+  const thumb = handScreenPosition(hand.keypoints[4]);
+  const ratio = pinchRatio(hand);
+  if (ratio >= 0.46) {
+    handControlArmed = true;
+    handControlPressed = false;
+  }
+  const pinched = ratio < 0.34;
+  const aim = pinched ? { x: (tip.x + thumb.x) / 2, y: (tip.y + thumb.y) / 2 } : tip;
+  const target = pointAtControl(aim) || pointAtControl(tip);
+  const modal = document.querySelector('dialog[open]');
+  const canvasBox = drawingContext.canvas.getBoundingClientRect();
+
+  if (!handControlPointer) {
+    handControlPointer = document.createElement('span');
+    handControlPointer.id = 'hand-control-pointer';
+    handControlPointer.setAttribute('aria-hidden', 'true');
+  }
+  const surface = modal || document.body;
+  if (handControlPointer.parentElement !== surface) surface.append(handControlPointer);
+  handControlPointer.hidden = !target && !modal && !finished &&
+    aim.x >= canvasBox.left && aim.x <= canvasBox.right &&
+    aim.y >= canvasBox.top && aim.y <= canvasBox.bottom;
+  handControlPointer.style.left = aim.x + 'px';
+  handControlPointer.style.top = aim.y + 'px';
+  handControlPointer.classList.toggle('over-control', Boolean(target));
+
+  const scrollDirection = aim.y < 25 ? -1 :
+    aim.y > window.innerHeight - 25 ? 1 : 0;
+  if (scrollDirection && !modal && !target && ratio >= 0.46) {
+    edgeScrollSince ||= millis();
+    if (millis() - edgeScrollSince > 350) window.scrollBy(0, scrollDirection * 12);
+  } else {
+    edgeScrollSince = 0;
+  }
+
+  if (handControlPressed) return true;
+  if (!pinched || !handControlArmed) return false;
+  handControlArmed = false;
+  if (!target) return false;
+
+  releaseStudioInput();
+  pointingHand = hand.handedness;
+  handControlPressed = true;
+  if (target.matches('input[type="text"]')) target.focus();
+  else target.click();
+  // Button handlers can reset tracking while changing scenes.
+  pointingHand = hand.handedness;
+  handControlPressed = true;
+  return true;
+}
+
 function palmCenter(h) {
   let k = h.keypoints,
     ids = [0, 5, 9, 13, 17];
@@ -808,7 +907,7 @@ function validHand(h) {
   );
 }
 function gotHands(results, error) {
-  if (!cameraOn || finished) return;
+  if (!cameraOn) return;
   if (error) {
     clearTracking();
     setStatus('Hand tracking interrupted.');
@@ -824,6 +923,7 @@ function gotHands(results, error) {
     lastIdleHandPoints = fingertips;
     if (hands.length) notePotteryActivity();
   }
+  if (trackHandControls() || finished || document.querySelector('dialog[open]')) return;
   if (throwState) {
     trackTossHands();
     return;
@@ -1084,7 +1184,7 @@ function drawHandSilhouette(k, alpha) {
 }
 
 function drawTrackedHands() {
-  if (!cameraOn) return;
+  if (!cameraOn || finished || document.querySelector('dialog[open]')) return;
   for (const hand of hands) {
     const active =
       palmState ||

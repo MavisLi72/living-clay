@@ -1,7 +1,6 @@
 const spriteSize = 256;
 const LOCAL_ROOM_KEY = 'living-clay.room.v1';
 let roomRequest;
-let roomResumeCamera = false;
 let activeVisitorId = null;
 let joining = false;
 let roomAnimation;
@@ -181,8 +180,7 @@ function loadRoomPage() {
 function showRoom() {
   const dialog = document.getElementById('living-room');
   if (dialog.open) return;
-  roomResumeCamera = !finished && (cameraOn || cameraStarting);
-  if (cameraOn || cameraStarting) stopCamera();
+  releaseStudioInput();
   dialog.showModal();
   loadRoomPage();
 }
@@ -191,7 +189,7 @@ function closeRoom() {
   cancelAnimationFrame(roomAnimation);
   roomRequest?.abort();
   roomRequest = null;
-  if (roomResumeCamera && !finished) startCamera();
+  releaseStudioInput();
 }
 
 async function refreshRoom() {
