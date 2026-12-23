@@ -1,10 +1,16 @@
+// The shared room where finished friends live. Residents are stored as a small
+// picture of the body plus joint positions, so they can walk and wave.
 const spriteSize = 256;
 const LOCAL_ROOM_KEY = 'living-clay.room.v1';
+const ROOM_SIZE = 10;
+const MAX_PICTURE = 190_000;
+const INK = '#3b2820';
+const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let studio;
 let roomRequest;
 let activeVisitorId = null;
 let joining = false;
 let roomAnimation;
-const ROOM_SIZE = 10;
 let roomNumber = 1;
 let roomCount = 1;
 
@@ -21,30 +27,37 @@ function localRoom() {
   }
 }
 
-function makeClaySprite(size = spriteSize) {
-  const layout = firedCharacterLayout();
-  const { box, face, arms, legs, faceScale } = layout;
-  const factor = 176 / Math.max(box.w, box.h, 1);
-  const vector = ({ x, y }) => [
-    spriteSize / 2 + (x - box.cx) * factor,
-    spriteSize / 2 + (y - box.cy) * factor,
-  ];
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  ctx.scale(size / spriteSize, size / spriteSize);
-  ctx.translate(spriteSize / 2, spriteSize / 2);
-  ctx.scale(factor, factor);
-  ctx.translate(-box.cx, -box.cy);
-  renderClayBody(ctx);
-  const rig = {
-    arms: arms.map(vector),
-    legs: legs.map(vector),
-    face: vector(face),
-    faceScale: Math.min(1.1, Math.max(0.25, faceScale * factor)),
-    unit: Math.min(1.05, Math.max(0.5, factor)),
+const within = (value, low, high) => Math.min(high, Math.max(low, value));
+
+function makeClaySprite() {
+  const { turn, points, faceSize } = studio.character.joints;
+  const { canvas, spots, pixelsPerUnit } = studio.stage.portrait(spriteSize, { bare: true, turn, marks: points });
+  const [leftArm, rightArm, leftLeg, rightLeg, face] = spots.map((spot) => spot.map((n) => within(n, 0, 256)));
+  return {
+    canvas,
+    rig: {
+      arms: [leftArm, rightArm],
+      legs: [leftLeg, rightLeg],
+      face,
+      faceScale: within((0.2 * faceSize * pixelsPerUnit) / 19, 0.25, 1.1),
+      unit: within(pixelsPerUnit / 110, 0.5, 1.05),
+    },
   };
-  return { canvas, rig };
+}
+
+// The room accepts pictures up to a fixed size. Grainy surfaces compress badly,
+// so round their colours a little more until they fit.
+function pictureOf(canvas) {
+  let picture = canvas.toDataURL('image/png');
+  const ctx = canvas.getContext('2d');
+  for (const step of [6, 12, 20, 32]) {
+    if (picture.length <= MAX_PICTURE) break;
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const rounded = pixels.data.map((n, i) => (i % 4 === 3 ? n : Math.round(n / step) * step));
+    ctx.putImageData(new ImageData(rounded, canvas.width, canvas.height), 0, 0);
+    picture = canvas.toDataURL('image/png');
+  }
+  return picture;
 }
 
 function fillOval(ctx, x, y, rx, ry) {
@@ -55,7 +68,7 @@ function fillOval(ctx, x, y, rx, ry) {
 
 function renderRoomClay(ctx, body, rig, step = 0, wave = null) {
   const { arms, legs, face, faceScale, unit } = rig;
-  const ink = '#4b352c';
+  const ink = INK;
   ctx.save();
   ctx.fillStyle = ctx.strokeStyle = ink;
   ctx.lineCap = 'round';
@@ -122,47 +135,28 @@ function renderRoomClay(ctx, body, rig, step = 0, wave = null) {
 }
 
 async function downloadClay() {
-  if (!finished || potteryStage !== 'fired') return;
-  const size = 1024;
-  const [url, revoke] = await new Promise((resolve) => {
-    const { canvas: body, rig } = makeClaySprite(size);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(size / spriteSize, size / spriteSize);
-    renderRoomClay(ctx, body, rig);
-    canvas.toBlob(
-      (blob) =>
-        resolve(
-          blob
-            ? [URL.createObjectURL(blob), true]
-            : [canvas.toDataURL(), false],
-        ),
-      'image/png',
-    );
-  });
+  if (studio.scene !== 'fired') return;
+  const { canvas } = studio.stage.portrait(1600);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return studio.onNotice('Your clay could not be saved as a picture. Try again.');
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.download = 'living-clay.png';
   link.href = url;
   link.click();
-  if (revoke) setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
-function updateRoomControls() {
-  document.getElementById('final-clay-actions').hidden =
-    !finished || potteryStage !== 'fired';
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function setRoomStatus(message) {
   document.getElementById('room-status').textContent = message;
 }
 
-function showRoomPage(residents, number, total, local) {
+function showRoomPage(residents, number, total) {
   roomCount = total;
   roomNumber = number;
-  document.getElementById('room-title').textContent = 'Clay Room ' + number;
-  document.getElementById('room-next').disabled = total < 2;
-  renderRoom(residents, local);
+  document.getElementById('room-title').textContent = total > 1 ? `Clay Room ${number}` : 'Clay Room';
+  document.getElementById('room-next').hidden = total < 2;
+  renderRoom(residents);
 }
 
 function loadRoomPage() {
@@ -174,13 +168,13 @@ function loadRoomPage() {
   const total = Math.max(1, Math.ceil(entries.length / ROOM_SIZE));
   const number = Math.min(roomNumber, total);
   const offset = (number - 1) * ROOM_SIZE;
-  showRoomPage(entries.slice(offset, offset + ROOM_SIZE), number, total, true);
+  showRoomPage(entries.slice(offset, offset + ROOM_SIZE), number, total);
 }
 
 function showRoom() {
   const dialog = document.getElementById('living-room');
   if (dialog.open) return;
-  releaseStudioInput();
+  studio.releaseTools();
   dialog.showModal();
   loadRoomPage();
 }
@@ -189,35 +183,34 @@ function closeRoom() {
   cancelAnimationFrame(roomAnimation);
   roomRequest?.abort();
   roomRequest = null;
-  releaseStudioInput();
+  document.getElementById('room-floor').replaceChildren();
+  studio.wake();
 }
 
 async function refreshRoom() {
   const controller = new AbortController();
   roomRequest?.abort();
   roomRequest = controller;
-  const next = document.getElementById('room-next');
-  next.disabled = true;
   cancelAnimationFrame(roomAnimation);
-  setRoomStatus('Opening the room…');
+  setRoomStatus('');
   try {
     const endpoint = new URL(roomEndpoint(), location.href);
     endpoint.searchParams.set('room', roomNumber);
     const response = await fetch(endpoint, { signal: controller.signal });
     if (!response.ok) throw new Error('Room request failed.');
     const { residents, room = 1, totalRooms = 1 } = await response.json();
-    if (!controller.signal.aborted) showRoomPage(residents, room, totalRooms, false);
+    if (!controller.signal.aborted) showRoomPage(residents, room, totalRooms);
   } catch (error) {
     if (!controller.signal.aborted) {
-      next.disabled = roomCount < 2;
-      setRoomStatus('The room is temporarily unavailable.');
+      console.warn('Could not open the Clay Room.', error);
+      setRoomStatus('The room can’t be reached right now. Try again in a minute.');
     }
   } finally {
     if (roomRequest === controller) roomRequest = null;
   }
 }
 
-function renderRoom(entries, local) {
+function renderRoom(entries) {
   const floor = document.getElementById('room-floor');
   floor.replaceChildren();
   cancelAnimationFrame(roomAnimation);
@@ -233,7 +226,6 @@ function renderRoom(entries, local) {
     card.type = 'button';
     card.className = 'room-clay';
     card.setAttribute('aria-label', 'Greet ' + entry.name);
-    card.title = 'Click to say hi';
     name.className = 'room-name';
     name.textContent = entry.name;
     greeting.className = 'room-greeting';
@@ -268,24 +260,17 @@ function renderRoom(entries, local) {
       actor.restedUntil = actor.waveAt + 2350;
       actor.move = null;
       greeting.hidden = false;
-      setRoomStatus(entry.name + ' says hi!');
     };
     return actor;
   });
-  const count = entries.length
-    ? `${entries.length} / 10 Clay friends`
-    : 'The room is empty.';
-  const roomStatus = local ? count + ' · Saved in this browser' : count;
-  setRoomStatus(roomStatus);
+  setRoomStatus(entries.length ? '' : 'Nobody’s here yet. Fire a clay and bring it in.');
   if (!actors.length) return;
 
   function animate(time) {
     const walking = !calmMotion.matches;
-    let greetingVisible = false;
     for (const actor of actors) {
       const waveAge = time - actor.waveAt;
       const greeting = waveAge < 1850;
-      greetingVisible ||= greeting;
       actor.greeting.hidden = !greeting;
       if (!walking) {
         actor.move = null;
@@ -342,11 +327,6 @@ function renderRoom(entries, local) {
         renderRoomClay(actor.ctx, actor.body, actor.rig, step, wave);
       }
     }
-    if (
-      !greetingVisible &&
-      document.getElementById('room-status').textContent !== roomStatus
-    )
-      setRoomStatus(roomStatus);
     roomAnimation = requestAnimationFrame(animate);
   }
 
@@ -357,15 +337,16 @@ function showJoinRoom() {
   const form = document.getElementById('join-room-form');
   form.reset();
   document.getElementById('join-error').textContent = '';
-  document.getElementById('room-sharing-note').textContent = roomEndpoint()
-    ? 'Your clay and its name will appear in the public Clay Room.'
-    : 'Your clay will be saved in this browser.';
+  document.getElementById('join-submit').textContent = roomEndpoint() ? 'Join the public room' : 'Join the room';
+  const portrait = document.getElementById('join-portrait').getContext('2d');
+  portrait.clearRect(0, 0, 256, 256);
+  portrait.drawImage(studio.stage.portrait(512).canvas, 0, 0, 256, 256);
   document.getElementById('join-room').showModal();
 }
 
 async function joinRoom(event) {
   event.preventDefault();
-  if (joining || !finished || potteryStage !== 'fired') return;
+  if (joining || studio.scene !== 'fired') return;
   const error = document.getElementById('join-error');
   const name = document.getElementById('clay-name').value.trim();
   if (!name) {
@@ -382,8 +363,8 @@ async function joinRoom(event) {
       id: activeVisitorId,
       name,
       rig,
-      material: surfaceTexture,
-      body: canvas.toDataURL('image/png'),
+      material: studio.clay.material,
+      body: pictureOf(canvas),
     };
     if (roomEndpoint()) {
       const response = await fetch(roomEndpoint(), {
@@ -417,22 +398,22 @@ async function joinRoom(event) {
   }
 }
 
-function setupRoom() {
-  document.getElementById('room-next').onclick = () => {
-    roomNumber = roomNumber % roomCount + 1;
+export function setupRoom(owner) {
+  studio = owner;
+  const on = (id, action) => (document.getElementById(id).onclick = action);
+  on('room-next', () => {
+    roomNumber = (roomNumber % roomCount) + 1;
     loadRoomPage();
-  };
-  document.getElementById('visit-room').onclick = showRoom;
-  document.getElementById('room-back').onclick = () =>
-    document.getElementById('living-room').close();
-  document.getElementById('living-room').addEventListener('close', closeRoom);
-  document.getElementById('room-enter').onclick = showJoinRoom;
-  document.getElementById('join-close').onclick = () =>
-    document.getElementById('join-room').close();
-  document.getElementById('join-room-form').onsubmit = joinRoom;
-  document.getElementById('download-clay').onclick = downloadClay;
-  document.getElementById('create-clay').onclick = () => {
+  });
+  on('visit-room', showRoom);
+  on('room-back', () => document.getElementById('living-room').close());
+  on('room-enter', showJoinRoom);
+  on('join-close', () => document.getElementById('join-room').close());
+  on('download-clay', downloadClay);
+  on('create-clay', () => {
     activeVisitorId = null;
-    restartClay();
-  };
+    studio.makeAnother();
+  });
+  document.getElementById('living-room').addEventListener('close', closeRoom);
+  document.getElementById('join-room-form').onsubmit = joinRoom;
 }

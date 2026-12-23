@@ -8,4 +8,4 @@
 - Water: [Water Sloshing Sound](https://pixabay.com/sound-effects/film-special-effects-water-sloshing-sound-487918/) by 54570407.
 - Wood: [Moving Wood](https://pixabay.com/sound-effects/film-special-effects-moving-wood-105395/) by spookymodem (Freesound), distributed on Pixabay by freesound_community.
 
-The game uses short, filtered and level-matched excerpts under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+The game uses short, filtered and level-matched excerpts under the [Pixabay Content License](https://pixabay.com/service/license-summary/). It layers them with sounds it synthesizes while you play; the music, kiln, and splash are fully synthesized.

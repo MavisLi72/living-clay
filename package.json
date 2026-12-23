@@ -1,0 +1,15 @@
+{
+  "name": "living-clay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "playwright test",
+    "test:coverage": "rm -rf coverage && NODE_V8_COVERAGE=coverage/raw npm test && COVERAGE=1 npm run test:e2e && c8 report --temp-directory coverage/raw --exclude tests --exclude room-server --reporter text"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "c8": "^12.0.0"
+  }
+}
