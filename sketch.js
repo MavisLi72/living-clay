@@ -58,7 +58,30 @@ const tutorial = {
 };
 let fistsNeedRelease = false;
 let pinchesNeedRelease = false;
+const STUDIO_WIDTH = 900;
+const STUDIO_HEIGHT = 620;
+let studioElement;
 let handLayer;
+let handProjection;
+let projectedFrame = null;
+
+// The layout anchors the original artwork, but doesn't clip it. Both mouse
+// and hand input undo exactly the same transform used for drawing.
+function studioView() {
+  const { left, top, width } = studioElement.getBoundingClientRect();
+  return { left, top, zoom: width / STUDIO_WIDTH };
+}
+
+function studioPoint(x, y) {
+  const { left, top, zoom } = studioView();
+  return createVector((x - left) / zoom, (y - top) / zoom);
+}
+
+function screenPoint(point) {
+  const { left, top, zoom } = studioView();
+  return { x: left + point.x * zoom, y: top + point.y * zoom };
+}
+
 const fingers = [
   [1, 2, 3, 4],
   [5, 6, 7, 8],
@@ -109,12 +132,15 @@ const stages = [
 ];
 
 function setup() {
-  const canvas = createCanvas(900, 620);
+  studioElement = document.getElementById('studio');
+  const canvas = createCanvas(innerWidth, innerHeight);
   canvas.parent('studio');
   pixelDensity(1);
   handLayer = document.createElement('canvas');
-  handLayer.width = width;
-  handLayer.height = height;
+  handProjection = document.createElement('canvas');
+  handProjection.id = 'hand-projection';
+  handProjection.setAttribute('aria-hidden', 'true');
+  handProjection.hidden = true;
   setupGlazes();
   setupTextureMenu();
   const textures = document.getElementById('textures');
@@ -231,7 +257,7 @@ function resetClay() {
       r = 110 + 5 * sin(3 * a) + 3 * cos(5 * a);
     return createVector(r * cos(a), r * sin(a));
   });
-  clayX = width / 2;
+  clayX = STUDIO_WIDTH / 2;
   clayY = 264;
   softness = 0.15;
   interaction = 0;
@@ -371,6 +397,8 @@ function restartClay() {
   startCamera();
 }
 function clearTracking() {
+  if (handProjection) handProjection.hidden = true;
+  projectedFrame = null;
   if (waterDrag?.source === 'hand') waterDrag = null;
   squeezePractice = null;
   if (throwState?.grab?.source === 'hand') dropTossGrab();
@@ -481,6 +509,8 @@ function updatePotteryIdle() {
 
 function draw() {
   updatePotteryIdle();
+  if (width !== innerWidth || height !== innerHeight)
+    resizeCanvas(innerWidth, innerHeight, true);
   clear();
   if (
     cameraOn &&
@@ -491,7 +521,14 @@ function draw() {
     if (!finished && !document.querySelector('dialog[open]'))
       setStatus('Show your hands to the camera.');
   }
-  if (lesson === 'welcome') return;
+  if (lesson === 'welcome') {
+    handProjection.hidden = true;
+    return;
+  }
+  const view = studioView();
+  push();
+  translate(view.left, view.top);
+  scale(view.zoom);
   updateFiring();
   updateToss();
   updateMoisture();
@@ -514,11 +551,12 @@ function draw() {
   if (throwState) drawTossGuide();
   else if (lesson) drawGuide();
   else drawGestureHint();
-  drawTrackedHands();
   drawPotteryPointer();
   drawInterface();
   if (clayIsDry() && !throwState) drawWaterDrop();
   drawSpeechBubble();
+  pop();
+  drawTrackedHands();
 }
 function bounds(shape = points) {
   let minX = Infinity,
@@ -761,7 +799,7 @@ function updateDialogue() {
     dialogueIndex = 0;
   }
 }
-// Camera coordinates: mirror once and map to the entire canvas.
+// Mirror the camera once into viewport pixels.
 function handScreenPosition(point) {
   const vw = video?.elt.videoWidth || 640;
   const vh = video?.elt.videoHeight || 480;
@@ -773,11 +811,7 @@ function handScreenPosition(point) {
 
 function mapFinger(p) {
   const screen = handScreenPosition(p);
-  const box = drawingContext.canvas.getBoundingClientRect();
-  return createVector(
-    (screen.x - box.left) * width / box.width,
-    (screen.y - box.top) * height / box.height,
-  );
+  return studioPoint(screen.x, screen.y);
 }
 
 let handControlPointer;
@@ -824,7 +858,6 @@ function trackHandControls() {
   const aim = pinched ? { x: (tip.x + thumb.x) / 2, y: (tip.y + thumb.y) / 2 } : tip;
   const target = pointAtControl(aim) || pointAtControl(tip);
   const modal = document.querySelector('dialog[open]');
-  const canvasBox = drawingContext.canvas.getBoundingClientRect();
 
   if (!handControlPointer) {
     handControlPointer = document.createElement('span');
@@ -833,9 +866,7 @@ function trackHandControls() {
   }
   const surface = modal || document.body;
   if (handControlPointer.parentElement !== surface) surface.append(handControlPointer);
-  handControlPointer.hidden = lesson !== 'welcome' && !target && !modal && !finished &&
-    aim.x >= canvasBox.left && aim.x <= canvasBox.right &&
-    aim.y >= canvasBox.top && aim.y <= canvasBox.bottom;
+  handControlPointer.hidden = lesson !== 'welcome' && !target && !modal && !finished;
   handControlPointer.style.left = aim.x + 'px';
   handControlPointer.style.top = aim.y + 'px';
   handControlPointer.classList.toggle('over-control', Boolean(target));
@@ -1156,74 +1187,184 @@ function processPinches(closedFists) {
   if (activeEdit === 'pinch' && !cursors.some((cursor) => cursor.grab !== null))
     activeEdit = null;
 }
-// Paint the full hand opaque on a separate layer, then composite it once.
-// This keeps the fingers and palm evenly translucent where they overlap.
-function drawHandSilhouette(k, alpha) {
-  const ctx = handLayer.getContext('2d');
-  const palmLength = Math.hypot(k[9].x - k[0].x, k[9].y - k[0].y);
-  const wristWidth = Math.hypot(k[5].x - k[17].x, k[5].y - k[17].y) * 0.6;
-  const across = Math.atan2(k[17].y - k[5].y, k[17].x - k[5].x);
-  const wx = (Math.cos(across) * wristWidth) / 2;
-  const wy = (Math.sin(across) * wristWidth) / 2;
-
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = ctx.strokeStyle = '#fff';
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(k[0].x - wx, k[0].y - wy);
-  for (const i of [1, 2, 5, 9, 13, 17]) ctx.lineTo(k[i].x, k[i].y);
-  ctx.lineTo(k[0].x + wx, k[0].y + wy);
-  ctx.closePath();
-  ctx.lineWidth = constrain(palmLength * 0.17, 4, 19);
-  ctx.stroke();
-  ctx.fill();
-
-  for (const [fingerIndex, finger] of fingers.entries()) {
-    for (let i = 0; i < finger.length - 1; i++) {
-      const a = k[finger[i]];
-      const b = k[finger[i + 1]];
-      const taper = [0.205, 0.177, 0.145][i] * (fingerIndex === 4 ? 0.82 : 1);
-      ctx.lineWidth = constrain(palmLength * taper, 4, 28);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
+// Draw one continuous, tapered silhouette. A local mask keeps the palm and
+// overlapping fingers at one opacity, even when the player makes a fist.
+function handShape(points, size) {
+  const path = new Path2D();
+  function disc(p, radius) {
+    path.moveTo(p.x + radius, p.y);
+    path.arc(p.x, p.y, radius, 0, 2 * Math.PI);
+    path.closePath();
+  }
+  function bridge(a, b, r, s) {
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const nx = -Math.sin(angle), ny = Math.cos(angle);
+    path.moveTo(a.x + nx * r, a.y + ny * r);
+    path.lineTo(a.x - nx * r, a.y - ny * r);
+    path.lineTo(b.x - nx * s, b.y - ny * s);
+    path.lineTo(b.x + nx * s, b.y + ny * s);
+    path.closePath();
   }
 
-  const target = drawingContext;
+  const wrist = points[0];
+  const across = {
+    x: (points[17].x - points[5].x) * 0.29,
+    y: (points[17].y - points[5].y) * 0.29,
+  };
+  const between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const inner = { x: wrist.x - across.x, y: wrist.y - across.y };
+  const outer = { x: wrist.x + across.x, y: wrist.y + across.y };
+  const heel = between(outer, points[17], 0.47);
+  const palm = [
+    inner, points[1], points[2],
+    ...[5, 9, 13, 17].map((i) => between(points[i], points[i + 1], 0.18)),
+    { x: heel.x + across.x * 0.26, y: heel.y + across.y * 0.26 },
+    outer, between(wrist, points[9], -0.09),
+  ];
+  // Wind every part the same way so neither mirrored hand has cutouts.
+  const area = palm.reduce((sum, a, i) => {
+    const b = palm[(i + 1) % palm.length];
+    return sum + a.x * b.y - b.x * a.y;
+  }, 0);
+  if (area < 0) palm.reverse();
+  // Round the heel and the sides of the palm, with a shallow web between fingers.
+  const contour = [];
+  let start = between(palm.at(-1), palm[0], 0.5);
+  for (const [i, p] of palm.entries()) {
+    const end = between(p, palm[(i + 1) % palm.length], 0.5);
+    for (let j = 0; j < 4; j++) {
+      const t = j / 4;
+      contour.push(between(between(start, p, t), between(p, end, t), t));
+    }
+    start = end;
+  }
+  path.moveTo(contour[0].x, contour[0].y);
+  for (const p of contour) path.lineTo(p.x, p.y);
+  path.closePath();
+  const r = size * 0.094;
+  for (const [i, p] of contour.entries()) {
+    disc(p, r);
+    bridge(p, contour[(i + 1) % contour.length], r, r);
+  }
+  for (const [i, joints] of fingers.entries()) {
+    const thickness = size * [1.18, 1, 1.03, 0.96, 0.83][i];
+    const radii = [0.119, 0.103, 0.088, 0.076].map((r) => r * thickness);
+    for (const [j, index] of joints.entries()) {
+      disc(points[index], radii[j]);
+      if (j) bridge(points[joints[j - 1]], points[index], radii[j - 1], radii[j]);
+    }
+  }
+  return { path, outline: [...points, ...palm] };
+}
+
+function drawHandSilhouette(k, alpha, target = drawingContext, active = false) {
+  const span = (a, b) => Math.hypot(k[a].x - k[b].x, k[a].y - k[b].y);
+  const size = constrain(Math.max(span(0, 9), span(5, 17) * 1.08), 28, 290);
+  const { path, outline } = handShape(k, size);
+  const margin = size * 0.17 + 6;
+  const left = Math.floor(Math.min(...outline.map((p) => p.x)) - margin);
+  const top = Math.floor(Math.min(...outline.map((p) => p.y)) - margin);
+  const w = Math.ceil(Math.max(...outline.map((p) => p.x)) + margin - left);
+  const h = Math.ceil(Math.max(...outline.map((p) => p.y)) + margin - top);
+  const ratio = Math.min(2, Math.max(1, target.getTransform().a));
+  // Grow only when needed, rather than reallocating for every slight motion.
+  if (handLayer.width < w * ratio) handLayer.width = Math.ceil(w * ratio / 64) * 64;
+  if (handLayer.height < h * ratio) handLayer.height = Math.ceil(h * ratio / 64) * 64;
+  const ctx = handLayer.getContext('2d');
+  ctx.clearRect(0, 0, handLayer.width, handLayer.height);
+  ctx.save();
+  ctx.scale(ratio, ratio);
+  ctx.translate(-left, -top);
+  ctx.strokeStyle = '#fffef7';
+  ctx.lineWidth = constrain(size * 0.036, 3, 5);
+  ctx.lineJoin = 'round';
+  ctx.stroke(path);
+  // Erase internal seams before filling the silhouette with translucent ivory.
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fill(path);
+  ctx.globalCompositeOperation = 'source-over';
+  const light = ctx.createLinearGradient(k[0].x, k[0].y, k[12].x, k[12].y);
+  light.addColorStop(0, '#ffeed95c');
+  light.addColorStop(0.52, '#fffaf091');
+  light.addColorStop(1, '#ffffffed');
+  ctx.fillStyle = target === drawingContext ? '#fffdf6' : light;
+  ctx.fill(path);
+  ctx.restore();
+
   target.save();
   target.globalAlpha = alpha;
-  target.drawImage(handLayer, 0, 0);
+  target.shadowColor = active ? '#70411f55' : '#66432940';
+  target.shadowBlur = 9 * ratio;
+  target.shadowOffsetY = 3 * ratio;
+  target.drawImage(handLayer, 0, 0, w * ratio, h * ratio, left, top, w, h);
   target.restore();
 }
 
-function drawTrackedHands() {
-  if (!cameraOn || finished || document.querySelector('dialog[open]')) return;
-  for (const hand of hands) {
-    const active =
-      palmState ||
-      cursors.some((cursor) => cursor.h === hand && cursor.grab !== null);
-    drawHandSilhouette(
-      hand.keypoints.slice(0, 21).map(mapFinger),
-      active ? 0.72 : 0.46,
-    );
+function drawContact(ctx, point, held) {
+  const { x, y } = screenPoint(point);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = held ? '#416346' : '#78553e';
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fillStyle = held ? '#507454' : '#fffaf188';
+  ctx.fill();
+  ctx.stroke();
+  if (held) {
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#fffdf0';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+    ctx.strokeStyle = '#fffdf0';
+    ctx.stroke();
   }
+  ctx.restore();
+}
 
-  push();
-  noFill();
-  stroke('#829879');
-  strokeWeight(2);
-  for (const cursor of cursors) {
-    stroke(cursor.grab !== null ? '#4c6f48' : '#665748');
-    if (cursor.grab !== null) fill('#dce9d0');
-    else noFill();
-    circle(cursor.pos.x, cursor.pos.y, cursor.pinching ? 17 : 24);
+function drawTrackedHands() {
+  if (!cameraOn || !hands.length || finished || document.querySelector('dialog[open]')) {
+    handProjection.hidden = true;
+    return;
   }
-  noFill();
-  stroke('#4c6f48');
-  for (const palm of palmCursors) circle(palm.x, palm.y, 22);
-  pop();
+  if (!handProjection.isConnected) document.body.append(handProjection);
+  handProjection.hidden = false;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.round(innerWidth * ratio), h = Math.round(innerHeight * ratio);
+  if (handProjection.width !== w) handProjection.width = w;
+  if (handProjection.height !== h) handProjection.height = h;
+  const view = studioView();
+  if (projectedFrame?.hands === hands && projectedFrame.w === w && projectedFrame.h === h &&
+      projectedFrame.top === view.top && projectedFrame.left === view.left && projectedFrame.zoom === view.zoom) return;
+  projectedFrame = { hands, w, h, ...view };
+  const ctx = handProjection.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  for (const hand of hands) {
+    const cursor = cursors.find((item) => item.h === hand);
+    const active = Boolean(palmState || (cursor && cursor.grab !== null));
+    const joints = hand.keypoints.slice(0, 21).map(handScreenPosition);
+    const overTools = pointAtControl(joints[8]) || potteryStage === 'glaze';
+    drawHandSilhouette(joints, overTools ? 0.48 : active ? 0.69 : 0.85, ctx, active);
+    if (!cursor || overTools) continue;
+    if (cursor.pinching || active) {
+      drawContact(ctx, cursor.pos, active);
+    } else {
+      // An open hand has no single contact point yet. Mark the two tips.
+      for (const tip of [joints[4], joints[8]]) {
+        ctx.beginPath();
+        ctx.arc(tip.x, tip.y, 3.5, 0, 2 * Math.PI);
+        ctx.fillStyle = '#59785ecc';
+        ctx.fill();
+        ctx.strokeStyle = '#fffdf1';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+  for (const palm of palmCursors) drawContact(ctx, palm, true);
 }
 
 const pinchGuide = [
@@ -1253,12 +1394,12 @@ const pinchGuide = [
 function drawGuide() {
   if (lesson !== 'pinch' && lesson !== 'squeeze') return;
   const box = bounds();
-  const y = constrain(clayY + box.cy, 105, height - 185);
+  const y = constrain(clayY + box.cy, 105, STUDIO_HEIGHT - 185);
   const phase = (1 - cos(millis() / 415)) / 2;
   const leftEdge = clayX + box.minX;
   const rightEdge = clayX + box.maxX;
   if (lesson === 'pinch') {
-    const x = constrain(leftEdge - 35 - phase * 20, 59, width - 58);
+    const x = constrain(leftEdge - 35 - phase * 20, 59, STUDIO_WIDTH - 58);
     drawHandSilhouette(
       pinchGuide.map(([px, py]) => ({ x: x + px, y: y + py })),
       0.94,
@@ -1273,8 +1414,8 @@ function drawGuide() {
   }
 
   const inward = 16 * phase;
-  const left = constrain(leftEdge - 64 + inward, 57, width - 58);
-  const right = constrain(rightEdge + 64 - inward, 57, width - 58);
+  const left = constrain(leftEdge - 64 + inward, 57, STUDIO_WIDTH - 58);
+  const right = constrain(rightEdge + 64 - inward, 57, STUDIO_WIDTH - 58);
   for (const [x, side] of [
     [left, 1],
     [right, -1],
@@ -1341,10 +1482,10 @@ function drawGestureHint() {
   const phase = calmMotion.matches ? 0.45 : (time % 1900) / 1900;
   const sway = (1 - Math.cos(phase * TWO_PI)) / 2;
   const x = clayX + box.cx;
-  const y = constrain(clayY + box.cy, 115, height - 182);
+  const y = constrain(clayY + box.cy, 115, STUDIO_HEIGHT - 182);
 
   if (hint === 'paint') {
-    const tipX = constrain(x + box.w * 0.24, 80, width - 65);
+    const tipX = constrain(x + box.w * 0.24, 80, STUDIO_WIDTH - 65);
     const tipY = y - 33 + sway * 55;
     drawHandSilhouette(
       pointingGuide.map(([px, py]) => ({
@@ -1409,61 +1550,60 @@ function pointerOnClay(x, y) {
 }
 
 function mousePressed(event) {
+  const pointer = studioPoint(mouseX, mouseY);
   if (event && (event.button !== 0 || !event.target?.matches('#studio canvas')))
     return;
   if (finished) {
     if (
       potteryStage === 'fired' &&
-      pointerOnClay(mouseX - clayX, mouseY - clayY)
+      pointerOnClay(pointer.x - clayX, pointer.y - clayY)
     ) {
       firedGreetingAt = millis();
     }
     return;
   }
   if (lesson === 'welcome') return;
-  if (mouseX < 0 || mouseX > width || mouseY < 0 || mouseY > height - 112)
-    return;
   if (throwState) {
-    beginTossGrab('mouse', mouseX, mouseY);
+    beginTossGrab('mouse', pointer.x, pointer.y);
     return;
   }
   if (clayIsDry()) {
-    startWaterDrag(mouseX, mouseY, 'mouse');
+    startWaterDrag(pointer.x, pointer.y, 'mouse');
     return;
   }
-  const onClay = pointerOnClay(mouseX - clayX, mouseY - clayY);
+  const onClay = pointerOnClay(pointer.x - clayX, pointer.y - clayY);
   if (potteryStage === 'glaze') {
     activeEdit = null;
     glazePrevious = null;
     paintMouseDown = true;
-    paintAt(mouseX, mouseY, 'mouse');
+    paintAt(pointer.x, pointer.y, 'mouse');
     return;
   }
   if (potteryStage === 'kiln' && onClay) {
     kilnHint = false;
     kilnGrab = {
       source: 'mouse',
-      dx: clayX - mouseX,
-      dy: clayY - mouseY,
-      startX: mouseX,
-      startY: mouseY,
+      dx: clayX - pointer.x,
+      dy: clayY - pointer.y,
+      startX: pointer.x,
+      startY: pointer.y,
     };
     return;
   }
   if (potteryStage !== 'shape') return;
   kneadCredit = 0;
   mousePractice = {};
-  mouseGrab = findGrab(mouseX, mouseY);
+  mouseGrab = findGrab(pointer.x, pointer.y);
   const overClay = onClay || mouseGrab !== null;
   mouseMovingClay = Boolean(
     overClay &&
     lastClayClick &&
     millis() - lastClayClick.at <= 420 &&
-    dist(mouseX, mouseY, lastClayClick.x, lastClayClick.y) <= 32,
+    dist(pointer.x, pointer.y, lastClayClick.x, lastClayClick.y) <= 32,
   );
   lastClayClick = null;
-  mousePress = overClay ? createVector(mouseX, mouseY) : null;
-  previousMouse = createVector(mouseX, mouseY);
+  mousePress = overClay ? createVector(pointer.x, pointer.y) : null;
+  previousMouse = createVector(pointer.x, pointer.y);
   if (mouseMovingClay || mouseGrab !== null) {
     if (!mouseMovingClay) playTouchSound();
     activeEdit = null;
@@ -1475,29 +1615,32 @@ function mousePressed(event) {
   }
 }
 function mouseDragged() {
+  const pointer = studioPoint(mouseX, mouseY);
   if (!throwState && clayIsDry()) {
-    if (waterDrag?.source === 'mouse') carryWater(mouseX, mouseY);
+    if (waterDrag?.source === 'mouse') carryWater(pointer.x, pointer.y);
     return false;
   }
   if (throwState) {
-    if (throwState.grab?.source === 'mouse') dragToss(mouseX, mouseY, 1);
+    if (throwState.grab?.source === 'mouse') dragToss(pointer.x, pointer.y, 1);
     return false;
   }
   if (potteryStage === 'glaze' && paintMouseDown) {
-    paintAt(mouseX, mouseY, 'mouse');
+    paintAt(pointer.x, pointer.y, 'mouse');
     return false;
   }
   if (potteryStage === 'kiln' && kilnGrab?.source === 'mouse') {
-    moveToKiln(mouseX, mouseY, 1);
+    moveToKiln(pointer.x, pointer.y, 1);
     return false;
   }
   if (finished || (mouseGrab === null && !mouseMovingClay)) return;
-  const dx = mouseX - previousMouse.x;
-  const dy = mouseY - previousMouse.y;
+  const dx = pointer.x - previousMouse.x;
+  const dy = pointer.y - previousMouse.y;
   if (mouseMovingClay) {
     const { cx, cy } = bounds();
-    const nextX = constrain(clayX + dx + cx, 25, width - 25) - cx;
-    const nextY = constrain(clayY + dy + cy, 25, height - 137) - cy;
+    const start = studioPoint(28, 28);
+    const end = studioPoint(innerWidth - 28, innerHeight - 28);
+    const nextX = constrain(clayX + dx + cx, start.x, end.x) - cx;
+    const nextY = constrain(clayY + dy + cy, start.y, end.y) - cy;
     if (nextX !== clayX || nextY !== clayY) {
       recordEdit('mouse');
       clayX = nextX;
@@ -1508,12 +1651,13 @@ function mouseDragged() {
     growClay(movement);
     practiceLesson('pinch', movement, mousePractice);
   }
-  if (mousePress && dist(mouseX, mouseY, mousePress.x, mousePress.y) > 5)
+  if (mousePress && dist(pointer.x, pointer.y, mousePress.x, mousePress.y) > 5)
     mousePress = null;
-  previousMouse.set(mouseX, mouseY);
+  previousMouse.set(pointer.x, pointer.y);
   return false;
 }
 function mouseReleased() {
+  const pointer = studioPoint(mouseX, mouseY);
   if (waterDrag?.source === 'mouse') waterDrag = null;
   if (mouseGrab !== null) finishPractice('pinch', mousePractice);
   mousePractice = {};
@@ -1528,7 +1672,7 @@ function mouseReleased() {
   if (
     !mouseMovingClay &&
     mousePress &&
-    dist(mouseX, mouseY, mousePress.x, mousePress.y) <= 5
+    dist(pointer.x, pointer.y, mousePress.x, mousePress.y) <= 5
   ) {
     lastClayClick = { x: mousePress.x, y: mousePress.y, at: millis() };
   }
@@ -1816,17 +1960,9 @@ function drawGlazes(ctx) {
   ctx.restore();
 }
 
-function glazeScreenPosition(position) {
-  const box = document.querySelector('#studio canvas').getBoundingClientRect();
-  return {
-    x: box.left + position.x * box.width / width,
-    y: box.top + position.y * box.height / height,
-  };
-}
-
 function glazeSwatchAt(position) {
   const palette = document.getElementById('glaze-palette');
-  const { x, y } = glazeScreenPosition(position);
+  const { x, y } = screenPoint(position);
   const wheel = palette.getBoundingClientRect();
   if (
     x < wheel.left - 5 ||
@@ -1854,7 +1990,7 @@ function glazeSwatchAt(position) {
 function moveGlazeIntensity(position, starting) {
   const slider = document.getElementById('glaze-intensity');
   const track = slider.getBoundingClientRect();
-  const { x, y } = glazeScreenPosition(position);
+  const { x, y } = screenPoint(position);
   const thumbInset = 8;
   const left = track.left + thumbInset;
   const span = Math.max(1, track.width - thumbInset * 2);
@@ -1979,7 +2115,7 @@ function updateFiring() {
     return;
   firedColors = firedPalette(softness);
   const box = bounds();
-  clayX = width / 2 - box.cx;
+  clayX = STUDIO_WIDTH / 2 - box.cx;
   clayY = 264 - box.cy;
   potteryStage = 'fired';
   kilnExitAt = millis();
@@ -2068,7 +2204,7 @@ function drawPotteryPointer() {
   let shade = -1;
   if (glazePointer && potteryStage === 'glaze' && !lesson && !throwState) {
     const tools = palette.parentElement.getBoundingClientRect();
-    const screen = glazeScreenPosition(glazePointer);
+    const screen = screenPoint(glazePointer);
     const x = screen.x - tools.left;
     const y = screen.y - tools.top;
     cursor.hidden = x < 0 || y < 0 || x > tools.width || y > tools.height;
@@ -2387,7 +2523,7 @@ function drawTossFlight() {
   if (calmMotion.matches) return;
   push();
   translate(
-    lerp(x, width + 30, travel),
+    lerp(x, STUDIO_WIDTH + 30, travel),
     lerp(y, 34, travel) - 35 * sin(PI * progress),
   );
   rotate(progress * 0.6);

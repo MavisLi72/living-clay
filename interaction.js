@@ -52,7 +52,7 @@ function updateMoisture() {
 function waterHome() {
   const { cx } = bounds();
   const preferred =
-    clayX + cx < width / 2 ? [width - 166, 166] : [166, width - 166];
+    clayX + cx < STUDIO_WIDTH / 2 ? [STUDIO_WIDTH - 166, 166] : [166, STUDIO_WIDTH - 166];
   const choices = preferred.flatMap((x) =>
     [145, 355, 455].map((y) => ({ x, y })),
   );
@@ -174,11 +174,11 @@ function respondToKnead() {
 function placeSpeechBubble(box, w, h, preferred) {
   const gap = 23;
   const gutter = 18;
-  const floor = height - 112 - gutter;
+  const floor = STUDIO_HEIGHT - 112 - gutter;
   const centerX = constrain(
     clayX + box.cx,
     gutter + w / 2,
-    width - gutter - w / 2,
+    STUDIO_WIDTH - gutter - w / 2,
   );
   const centerY = constrain(clayY + box.cy - h / 2, gutter, floor - h);
   const positions = [
@@ -192,7 +192,7 @@ function placeSpeechBubble(box, w, h, preferred) {
     const { x, y } = positions[side];
     if (
       x - w / 2 >= gutter &&
-      x + w / 2 <= width - gutter &&
+      x + w / 2 <= STUDIO_WIDTH - gutter &&
       y >= gutter &&
       y + h <= floor
     )
@@ -200,8 +200,8 @@ function placeSpeechBubble(box, w, h, preferred) {
   }
   // A piece can fill the entire studio. The footer stays clear of its silhouette.
   return {
-    x: constrain(centerX, gutter + w / 2, width - w / 2 - 150),
-    y: height - h - 15,
+    x: constrain(centerX, gutter + w / 2, STUDIO_WIDTH - w / 2 - 150),
+    y: STUDIO_HEIGHT - h - 15,
     side: 4,
   };
 }
@@ -225,7 +225,7 @@ function drawSpeechBubble() {
   const box = bounds();
   push();
   textFont('Nunito');
-  const fontSize = constrain(16 * width / Math.max(1, drawingContext.canvas.clientWidth), 16, 31);
+  const fontSize = constrain(16 / studioView().zoom, 16, 31);
   const leading = Math.ceil(fontSize * 1.23);
   textSize(fontSize);
   const lines = [''];

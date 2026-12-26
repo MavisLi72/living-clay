@@ -196,8 +196,30 @@ canvas {
   height: auto !important;
   touch-action: none;
 }
-#studio > canvas {
+/* Reserve the original layout, with a viewport-sized drawing surface. */
+body:not(.welcoming) #studio::before {
+  content: "";
+  display: block;
+  aspect-ratio: 900 / 620;
+}
+#studio > canvas,
+#hand-projection {
+  position: fixed;
+  inset: 0;
   width: 100% !important;
+  height: 100% !important;
+}
+#hand-projection {
+  z-index: 6;
+  pointer-events: none;
+}
+#final-clay-actions,
+#status {
+  position: relative;
+  z-index: 1;
+}
+#status {
+  pointer-events: none;
 }
 #friends,
 .welcoming #studio-controls,
@@ -209,12 +231,8 @@ canvas {
   display: none !important;
 }
 .welcoming #studio > canvas {
-  position: absolute;
-  inset: 0;
   opacity: 0;
   pointer-events: none;
-  width: 100% !important;
-  height: 100% !important;
 }
 .welcoming #studio {
   width: 100%;
