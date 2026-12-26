@@ -11,7 +11,7 @@ import { HandTracker } from './hands/tracker.js';
 import { HandView, handSize } from './hands/view.js';
 import { placeSpeech } from './interaction.js';
 import { setupRoom } from './room.js';
-import { Sound } from './audio/sound.js';
+import { Sound } from './audio/sound.js?v=inline-1';
 import { Stage } from './scene/stage.js';
 import { renderSwatches } from './scene/swatches.js';
 import { Studio } from './studio.js';
@@ -46,6 +46,7 @@ const camera = new HandCamera(document.createElement('video'), {
   onState: showCamera,
 });
 let drawing = false;
+let paused = false;
 let lastActive = performance.now();
 let noticeTimer;
 
@@ -80,7 +81,7 @@ function showCamera(state) {
   if (state === 'on' || state === 'starting') return;
   handInput.clear();
   tracker.clear();
-  lesson.withoutCamera();
+  if (!paused) lesson.withoutCamera();
   if (state === 'blocked') notice('The camera is blocked. Allow it in your browser’s site settings, or keep using the mouse.');
   if (state === 'missing') notice('No camera was found. The mouse works for everything.');
 }
@@ -205,6 +206,25 @@ function hintNextStep(now) {
 new p5((p) => {
   let overlay;
   let before = performance.now();
+
+  let restoreCamera = false;
+  let pausedAt = 0;
+  window.addEventListener('studio-pause', () => {
+    paused = true;
+    pausedAt = performance.now();
+    restoreCamera = camera.state === 'on' || camera.state === 'starting';
+    if (restoreCamera) camera.stop();
+    tools.releaseAll();
+    p.noLoop();
+  });
+  window.addEventListener('studio-resume', () => {
+    paused = false;
+    before = lastActive = performance.now();
+    studio.settledAt += before - pausedAt;
+    studio.wake();
+    p.loop();
+    if (restoreCamera) void camera.start();
+  });
 
   p.setup = () => {
     p.pixelDensity(Math.min(2, window.devicePixelRatio || 1));

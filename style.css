@@ -737,3 +737,28 @@ body[data-scene='start'] #switch-studio {
   box-shadow: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Full-viewport second studio. Closing the dialog preserves its live canvas. */
+html[data-studio-paused] { overflow: hidden; }
+#studio-view {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #f5eee1;
+}
+#studio-view[open] { display: grid; place-items: center; }
+#studio-view > button {
+  padding: 14px 22px;
+  border-radius: 32px;
+  background: #395d4a;
+  color: #fffaf1;
+  font: 600 16px/1.25 system-ui, sans-serif;
+}
+#studio-peer { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

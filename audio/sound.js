@@ -36,11 +36,14 @@ export class Sound {
   #material = 'Clay';
 
   constructor() {
-    document.addEventListener('visibilitychange', () => {
+    const syncPlayback = () => {
       if (!this.#ctx) return;
-      if (document.hidden) void this.#ctx.suspend();
+      if (document.hidden || document.documentElement.hasAttribute('data-studio-paused')) void this.#ctx.suspend();
       else void this.#ctx.resume();
-    });
+    };
+    document.addEventListener('visibilitychange', syncPlayback);
+    window.addEventListener('studio-pause', syncPlayback);
+    window.addEventListener('studio-resume', syncPlayback);
     const unlock = () => this.#unlock();
     for (const event of ['pointerdown', 'click', 'keydown'])
       window.addEventListener(event, unlock, { capture: true, passive: true });
