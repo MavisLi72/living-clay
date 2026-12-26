@@ -19,14 +19,14 @@ const moved = (page) => page.evaluate(async () => {
 });
 const scale = (page) => page.evaluate(async () => (await import('/sketch.js')).stage.unitsPerPixel);
 
-test('a fist resting on the other side does not stop the wheel from turning', async ({ studio }) => {
+test('two fists outside the clay cannot turn the wheel', async ({ studio }) => {
   await studio.begin();
   const { box, turn } = await studio.state();
   const resting = hand(box.x + 330, box.bottom + 190, FIST, { side: -1 });
   const at = (dx, curl) => [hand(box.x + dx, box.bottom + 110, curl), resting];
   await studio.play([...hold(at(-150, OPEN), 8), ...hold(at(-150, FIST), 6), ...over(16, (t) => at(mix(-150, 100, t), FIST))]);
   const after = await studio.state();
-  expect(Math.abs(after.turn[1] - turn[1])).toBeGreaterThan(0.2);
+  expect(Math.abs(after.turn[1] - turn[1])).toBeLessThan(0.001);
   expect(after.kneading).toBe(0);
 });
 

@@ -1,5 +1,4 @@
-// What two hands do alike. The clay turns with the shared part of their
-// movement, and is shaped only by the rest.
+// What two hands do alike. Remove shared drift before shaping.
 import { smoothstep } from '../clay/geometry.js';
 
 const DRIFT_MS = 120;

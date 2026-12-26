@@ -1,5 +1,5 @@
 // Decides what each hand is for. On the clay a whole hand kneads; on a button a
-// pinch presses; in empty space a closed hand turns the wheel; and when glazing,
+// pinch presses; on the wheel a pinch turns it; and when glazing,
 // a pointing finger paints.
 import { isPointing } from './gestures.js';
 import { RELAXED, nextGrip } from './grip.js';
@@ -78,8 +78,7 @@ export class HandInput {
   }
 
   // Hands that may push the clay: open ones, and a closed one that has missed
-  // it while the other hand is at work or closing in from the other side. On
-  // its own, a closed hand beside the clay turns the wheel instead.
+  // it while the other hand is at work or closing in from the other side. A lone fist in empty space does nothing.
   #paddles(hands) {
     const closed = ({ id, pose }) => this.#stateOf(id).grip.kind === 'hand' || pose.closed < FIST;
     const { x, top, bottom, left, right } = this.studio.stage.screenBox();
@@ -128,6 +127,9 @@ export class HandInput {
     if (kind === 'hand' && this.#kneadable && this.kneader.take(id, hand, kind)) return touching(hand, 'knead', TIPS);
     // Pinching presses a button. A fist that closes over one does not.
     if (state.over && (kind === 'pinch' || pose.pinch < TOGETHER)) this.#use(state, pose.pinchAt);
+    // Test the visible disc before the clay's generous near-edge grab.
+    else if (kind === 'pinch' && !dialogOpen() && this.tools.grabWheel(id, pose.pinchAt))
+      return { ...pose.pinchAt, state: 'hold' };
     else if (this.#kneadable && this.kneader.take(id, hand, kind)) return this.#kneading(hand, kind);
     else if (!dialogOpen()) this.tools.press({ id, ...pose[state.by], kind: 'hand', reach: EDGE_REACH });
     return { ...pose[state.by], state: 'pinch' };
@@ -149,7 +151,9 @@ export class HandInput {
     if (this.studio.scene !== 'glaze' || dialogOpen()) state.slider = null;
     const steering = !state.grip.easing;
     if (state.slider) this.#slide(state, at.x, steering, now);
-    else if (steering || this.tools.toolOf(id) === 'turn') this.tools.move(id, at.x, at.y);
+    else if (this.tools.toolOf(id) === 'wheel' && (!steering || kind !== 'pinch' || dialogOpen()))
+      this.tools.release(id);
+    else if (steering) this.tools.move(id, at.x, at.y);
     return { ...at, state: this.tools.toolOf(id) ? 'hold' : 'pinch' };
   }
 

@@ -92,6 +92,12 @@ export class Overlay {
 
   // Show one move, over and over, right where it would happen.
   guide(move, box, now, { calm, target, byHand, size }) {
+    if (byHand && move === 'turn') {
+      const { x, y } = target;
+      this.#ghost(pinching, x, y, 1.1);
+      this.#touches([target], true);
+      return;
+    }
     if (byHand && hasGhost(move)) return this.#act(move, box, calm ? 0.6 : (now % LOOP_MS) / LOOP_MS, size);
     const t = calm ? 0.5 : swing(now, 1900);
     if (move === 'pull') this.#ghost(pinching, Math.max(158, box.left + 14) - t * 58, box.y - t * 12);

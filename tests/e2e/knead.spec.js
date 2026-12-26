@@ -85,7 +85,7 @@ test('two hands draw the clay out both ways', async ({ studio }) => {
   expect(after.undo).toBe(1);
 });
 
-test('two hands moving together turn the clay and hardly dent it', async ({ page, studio }) => {
+test('two hands moving together cannot rotate the piece', async ({ page, studio }) => {
   await studio.begin();
   const { box, turn } = await studio.state();
   const place = placer(box);
@@ -93,7 +93,7 @@ test('two hands moving together turn the clay and hardly dent it', async ({ page
   await studio.play([...hold(at(0, OPEN), 8), ...over(8, (t) => at(0, mix(OPEN, GRIP, t))), ...hold(at(0, GRIP), 10)]);
   await watch(page);
   await studio.play(over(24, (t) => at(t * 0.6, GRIP)));
-  expect(Math.abs((await studio.state()).turn[1] - turn[1])).toBeGreaterThan(0.25);
+  expect(Math.abs((await studio.state()).turn[1] - turn[1])).toBeLessThan(0.001);
   expect(await moved(page)).toBeLessThan(0.15);
 });
 
@@ -125,13 +125,13 @@ test('an open hand facing the camera can pass over the clay without touching it'
   expect(await studio.state()).toMatchObject({ kneading: 0, undo: 0 });
 });
 
-test('a closed hand beside the clay turns the wheel', async ({ studio }) => {
+test('a closed hand beside the clay cannot turn the wheel', async ({ studio }) => {
   await studio.begin();
   const { box, turn } = await studio.state();
   const at = (dx, curl) => [{ pose: { curl }, x: box.x + dx, y: box.bottom + 130 }];
   await studio.play([...hold(at(-110, OPEN), 8), ...hold(at(-110, 0.9), 6), ...over(16, (t) => at(mix(-110, 110, t), 0.9))]);
   const turned = await studio.state();
-  expect(Math.abs(turned.turn[1] - turn[1])).toBeGreaterThan(0.2);
+  expect(Math.abs(turned.turn[1] - turn[1])).toBeLessThan(0.001);
   expect(turned.kneading).toBe(0);
 });
 

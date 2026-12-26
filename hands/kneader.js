@@ -1,6 +1,6 @@
 // Hands on the clay. A hand that closes over it takes hold with every fingertip
 // and the palm; a hand held edge-on pushes like a paddle. Two hands work
-// together: what they do alike turns the clay, what they do apart shapes it.
+// together: filter out shared motion so a drifting pair cannot rotate the clay.
 import { at, smoothstep, volume } from '../clay/geometry.js';
 import { knead, overlap, press } from '../clay/knead.js';
 import { keepWhole } from '../clay/sculpt.js';
@@ -23,11 +23,9 @@ const GATHER = 0.7;
 const DIG = 0.45;
 const DRAWN_OUT = 0.3;
 const PRESSED = 0.12;
-const TURNED = 0.5;
 const RUB = 0.62;
 const RUB_MS = 180;
 const SLUMP_MS = 300;
-const TURN = 1.5;
 const PUSH = 1.5;
 const PUSH_SLACK = 0.035;
 const EDGE_ON = 0.55;
@@ -52,7 +50,6 @@ export class Kneader {
   #slumpUntil = -Infinity;
   #pair = APART;
   #pressed = 0;
-  #turned = 0;
 
   constructor(studio, tools) {
     Object.assign(this, { studio, tools, stage: studio.stage });
@@ -130,8 +127,7 @@ export class Kneader {
   // What the hands did together, told as soon as they come away.
   #report() {
     if (this.#pressed > PRESSED) this.tools.onPractice?.('squeeze');
-    if (this.#turned > TURNED) this.tools.onPractice?.('turn');
-    this.#pressed = this.#turned = 0;
+    this.#pressed = 0;
   }
 
   // `hands`: every hand in view. `free`: those that may push as paddles.
@@ -143,7 +139,7 @@ export class Kneader {
       }
     this.#feel(free, seconds, now);
     const moves = this.#follow(hands, seconds, now);
-    this.#turnTogether(moves, seconds);
+    this.#filterDrift(moves, seconds);
     this.#work(moves, seconds, now);
     if (this.busy) this.#lastBusy = now;
     else this.#report();
@@ -199,8 +195,8 @@ export class Kneader {
     return -step * PUSH;
   }
 
-  // Both hands moving the same way turn the whole piece under them.
-  #turnTogether(moves, seconds) {
+  // Keep only relative movement for shaping. The wheel owns rotation.
+  #filterDrift(moves, seconds) {
     if (moves.length !== 2) {
       this.#pair = APART;
       return;
@@ -213,8 +209,6 @@ export class Kneader {
     const [x, y, roll] = [this.#pair.x, this.#pair.y, this.#pair.roll].map((n) => n * firm);
     if (a.hold && b.hold) this.#pressed += this.#pair.nearing / 2;
     if (Math.abs(x) + Math.abs(y) + Math.abs(roll) < 1e-5) return;
-    this.stage.turn(x * TURN, -y * TURN, roll);
-    this.#turned += Math.hypot(x, y, roll);
     const middle = times(plus(from, to), 0.5);
     for (const { parts } of moves) for (const part of parts) {
       const [px, py] = minus(part.grip.place, middle);

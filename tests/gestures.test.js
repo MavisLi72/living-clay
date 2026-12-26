@@ -145,11 +145,11 @@ test('pulling can be copied from the ghost hand in a narrow window too', () => {
 
 test('the ghost hands start open, close on the clay or press it, and stay in the picture', () => {
   const box = { x: 640, y: 380, left: 440, right: 840, top: 180, bottom: 560, width: 1280, height: 800 };
-  for (const move of ['knead', 'pull', 'squeeze', 'turn']) {
+  for (const move of ['knead', 'pull', 'squeeze']) {
     assert.ok(hasGhost(move));
     const frames = Array.from({ length: 21 }, (_, i) => ghostHands(move, i / 20, box, 120));
     assert.equal(frames[0].length, move === 'squeeze' ? 2 : 1);
-    assert.ok(frames.some((hands) => hands.some(({ touch }) => touch)) || move === 'turn');
+    assert.ok(frames.some((hands) => hands.some(({ touch }) => touch)));
     for (const hand of frames.flat()) {
       const { palm } = readPose(hand);
       assert.ok(palm.x > 0 && palm.x < box.width && palm.y > 0 && palm.y < box.height + 120);

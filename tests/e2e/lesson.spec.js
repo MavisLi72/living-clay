@@ -34,9 +34,10 @@ test('kneading, pulling, pressing, and turning by hand complete the lesson', asy
 
   // Below the clay, which looks taller or shorter from each side.
   for (let turn = 0; turn < 2; turn++) {
-    const { box: now } = await studio.state();
-    const below = (dx, curl) => [{ pose: { curl }, x: now.x + dx, y: now.bottom + 130 }];
-    await studio.play([...hold(below(-130, OPEN), 8), ...hold(below(-130, 0.95), 5), ...over(14, (t) => below(mix(-130, 130, t), 0.95)), ...hold(below(130, OPEN), 8)]);
+    const path = await studio.wheelPath();
+    const at = (point, pose) => [{ ...point, pose }];
+    await studio.play([...hold(at(path[0], 'open'), 8), ...hold(at(path[0], 'pinch'), 6),
+      ...path.map((point) => at(point, 'pinch')), ...hold(at(path.at(-1), 'open'), 8)]);
     if (turn === 0) await studio.settle();
   }
   await expect(page.locator('#lesson')).toBeHidden();

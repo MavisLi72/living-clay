@@ -7,7 +7,7 @@ import { GlazeMap } from './glaze-map.js';
 import { takePortrait } from './portrait.js';
 import { Quality } from './quality.js';
 import { Share } from './share.js';
-import { createBackdrop, createEnvironment, createLights, createWheel } from './studio-set.js';
+import { createBackdrop, createEnvironment, createLights, createWheel, WHEEL_RADIUS } from './studio-set.js';
 
 const FIELD_OF_VIEW = 26;
 const damp = (from, to, rate, seconds) => from + (to - from) * (1 - Math.exp(-rate * seconds));
@@ -206,6 +206,20 @@ export class Stage {
     const caster = new THREE.Raycaster();
     caster.setFromCamera(new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), this.camera);
     return caster.ray;
+  }
+
+  // Only the spinning disc and studs are handles, never the base or shadow.
+  onWheel(x, y) {
+    this.spinning.updateWorldMatrix(true, true);
+    const caster = new THREE.Raycaster();
+    caster.ray.copy(this.worldRay(x, y));
+    return caster.intersectObject(this.spinning, true).length > 0;
+  }
+
+  wheelPoint(across) {
+    const front = Math.sqrt(1 - across * across);
+    const radius = WHEEL_RADIUS - 0.08;
+    return this.toScreen(this.wheel.localToWorld(new THREE.Vector3(across * radius, 0, front * radius)));
   }
 
   clayRay(x, y) {

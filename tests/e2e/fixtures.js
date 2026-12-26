@@ -62,6 +62,13 @@ export class StudioPage {
     return expect.poll(motion, { intervals: [50] }).toBeLessThan(0.003);
   }
 
+  wheelPath() {
+    return this.page.evaluate(async () => {
+      const { stage } = await import('/sketch.js');
+      return Array.from({ length: 19 }, (_, i) => stage.wheelPoint((i - 9) * 0.052));
+    });
+  }
+
   state() {
     return this.page.evaluate(async () => {
       const { stage, studio } = await import('/sketch.js');

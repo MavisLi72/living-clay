@@ -183,7 +183,8 @@ function drawOverlay(overlay, hands, cursors, now) {
   const calm = studio.calm.matches;
   if (tossing) overlay.ring(tools.ring, [...cursors, pointer].some((at) => at && tools.busy && tools.overRing(at)), now, calm);
   if (move) {
-    const target = studio.scene === 'toss' ? tools.ring : stage.toScreen(studio.kiln.mouth);
+    const target = move === 'turn' ? stage.wheelPoint(calm ? 0 : -0.58 * Math.cos(now / 450))
+      : studio.scene === 'toss' ? tools.ring : stage.toScreen(studio.kiln.mouth);
     overlay.guide(move, stage.screenBox(), now, { calm, target, byHand: camera.state === 'on', size: handSize(stage.view) });
   }
   hands.forEach(({ points }, i) => overlay.hand(points, WORKING.has(cursors[i].state) ? 0.14 : 0.36));

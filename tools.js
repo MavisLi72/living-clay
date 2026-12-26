@@ -91,13 +91,53 @@ export class Tools {
     return Math.abs(mouth.x - x) < reach && Math.abs(mouth.y - y) < reach * 1.1;
   }
 
+  // Only a new pinch can pick up the visible rim. Leaving it ends the
+  // gesture, so drifting back over it cannot restart the wheel.
+  grabWheel(id, { x, y }) {
+    const { stage, studio } = this;
+    if (studio.busy || studio.carried || this.busy || ['start', 'firing', 'toss'].includes(studio.scene)) return false;
+    if (!stage.onWheel(x, y) || this.hit(x, y)) return false;
+    stage.spin.set(0, 0);
+    let anchor = x;
+    let travelled = 0;
+    this.#active.set(id, {
+      name: 'wheel', x, y,
+      follow: (tool) => {
+        if (this.kneading || !stage.onWheel(tool.x, tool.y) || this.hit(tool.x, tool.y)) {
+          this.release(id);
+          return;
+        }
+        const dx = tool.x - anchor;
+        // Absorb tracking jitter and cap sudden jumps. No pitch or momentum.
+        if (Math.abs(dx) <= 7) return;
+        const drag = dx - Math.sign(dx) * 7;
+        anchor += drag;
+        const yaw = Math.max(-0.14, Math.min(0.14, drag * stage.unitsPerPixel * 0.62));
+        stage.turn(yaw, 0);
+        travelled += yaw;
+        studio.wake();
+      },
+      end: (_, dropped) => {
+        if (!dropped && Math.abs(travelled) > 0.25) {
+          this.turned = true;
+          this.onPractice?.('turn');
+        }
+      },
+    });
+    studio.wake();
+    return true;
+  }
+
   press({ id, x, y, kind, reach }) {
     this.release(id);
     const name = kind === 'brush' && this.studio.scene === 'glaze' ? 'paint' : this.preview(x, y, kind, reach);
+    if (kind === 'hand' && name === 'turn') return null;
     // One thing is carried by one hand at a time.
     if (!name || (this.studio.carried && ['carry', 'water', 'fire'].includes(name))) return null;
     const start = { x, y, at: performance.now() };
-    const tool = this.#make(name, start, { id, reach });
+    const tool = kind === 'hand' && name === 'greet'
+      ? { end: (_, dropped) => { if (!dropped) this.studio.greet(); } }
+      : this.#make(name, start, { id, reach });
     if (tool) this.#active.set(id, { name, x, y, ...tool });
     this.studio.wake();
     return tool ? name : null;

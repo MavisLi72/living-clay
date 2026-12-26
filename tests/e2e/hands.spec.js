@@ -2,23 +2,24 @@ import { between, expect, hold, test } from './fixtures.js';
 
 test('a pinch pulls the clay and lets go when the fingers open', async ({ studio }) => {
   await studio.begin();
-  const { box, shape } = await studio.state();
+  const { box, shape, turn } = await studio.state();
   const grip = { x: box.right - 10, y: box.y };
   const far = { x: box.right + 130, y: box.y };
   await studio.play([...hold([{ pose: 'open', ...grip }], 8), ...hold([{ pose: 'pinch', ...grip }], 5), ...between(grip, far, 16, 'pinch')]);
   const pulled = await studio.state();
+  expect(pulled.turn).toEqual(turn);
   expect(pulled.shape[0]).toBeGreaterThan(shape[0] + 0.15);
   await studio.play([...hold([{ pose: 'open', ...far }], 8), ...between(far, { x: far.x, y: far.y - 150 }, 8, 'open')]);
   expect((await studio.state()).kneading).toBeCloseTo(pulled.kneading, 1);
 });
 
-test('a pinch beside the clay turns it', async ({ studio }) => {
+test('a pinch beside the clay leaves the wheel still', async ({ studio }) => {
   await studio.begin();
   const { box, turn } = await studio.state();
   const [from, to] = [-110, 110].map((dx) => ({ x: box.x + dx, y: box.bottom + 90 }));
   await studio.play([...hold([{ pose: 'open', ...from }], 8), ...hold([{ pose: 'pinch', ...from }], 5), ...between(from, to, 14, 'pinch')]);
   const turned = await studio.state();
-  expect(Math.abs(turned.turn[1] - turn[1])).toBeGreaterThan(0.2);
+  expect(turned.turn).toEqual(turn);
   expect(turned.kneading).toBe(0);
 });
 
@@ -126,4 +127,17 @@ test('open hands can close into fists on the clay one after the other', async ({
   const squeezed = await studio.state();
   expect(squeezed.shape[0] - squeezed.shape[3]).toBeLessThan(shape[0] - shape[3] - 0.25);
   expect(squeezed.undo).toBe(1);
+});
+
+test('only a pinch on the rim turns the wheel and releasing stops it', async ({ studio, page }) => {
+  await studio.begin();
+  const { turn } = await studio.state();
+  const path = await studio.wheelPath();
+  const at = (point, pose) => [{ ...point, pose }];
+  await studio.play([...hold(at(path[0], 'open'), 8), ...hold(at(path[0], 'pinch'), 6),
+    ...path.map((point) => at(point, 'pinch')), ...hold(at(path.at(-1), 'open'), 8)]);
+  const after = await studio.state();
+  expect(Math.abs(after.turn[1] - turn[1])).toBeGreaterThan(0.2);
+  expect(after.kneading).toBe(0);
+  expect(await page.evaluate(async () => (await import('/sketch.js')).stage.spin.length())).toBe(0);
 });
