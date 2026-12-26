@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#a9beb3" />
+    <title>Living Clay</title>
+    <meta name="living-room-api" content="https://living-clay-room.in-the-wild-interactive-media-art.workers.dev/room" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 19C4 9 10 4 17 4s12 6 11 15-5 9-12 9S4 27 4 19Z' fill='%23bf6238'/%3E%3Cg fill='%233b2820'%3E%3Cellipse cx='12' cy='15' rx='2' ry='3'/%3E%3Cellipse cx='20' cy='15' rx='2' ry='3'/%3E%3C/g%3E%3Cpath d='M13 20c1.5 2.5 4.5 2.5 6 0' stroke='%233b2820' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gabarito:wght@500&display=swap" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.min.js" } }
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/p5@2.0.5/lib/p5.min.js"></script>
+    <script type="module" src="sketch.js"></script>
+  </head>
+  <body data-scene="start">
+    <svg hidden>
+      <defs>
+        <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4.5 9.5 9 14M5 9.5h9a5 5 0 0 1 0 10h-3" /></symbol>
+        <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 4.5 4.5L15 14M19 9.5h-9a5 5 0 0 0 0 10h3" /></symbol>
+        <symbol id="i-new" viewBox="0 0 24 24"><path d="M4 17.5c0-4.5 3.5-8 8-8s8 3.5 8 8c0 1.5-1 2-2.5 2h-11c-1.5 0-2.5-.5-2.5-2ZM12 2.5v4M6 4.5l1.5 3M18 4.5l-1.5 3" /></symbol>
+        <symbol id="i-room" viewBox="0 0 24 24"><path d="M4 20v-9a8 8 0 0 1 16 0v9ZM9 20v-5a3 3 0 0 1 6 0v5" /></symbol>
+        <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5.5l10-2V16M9 18a2.7 2.7 0 1 1-5.4 0A2.7 2.7 0 0 1 9 18ZM19 16a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0Z" /></symbol>
+        <symbol id="i-touch" viewBox="0 0 24 24"><path d="M9 12.5V6a1.7 1.7 0 0 1 3.4 0v5l4.8 1c1.3.3 2 1.3 1.8 2.6l-.7 3.9c-.3 1.5-1.3 2.5-2.8 2.5h-3.8c-1 0-1.9-.4-2.5-1.2L5.5 15c-.6-.8-.4-1.7.3-2.2.7-.5 1.5-.4 2.1.2ZM6 7.5a5 5 0 0 1 9.5-2" /></symbol>
+        <symbol id="i-guide" viewBox="0 0 24 24"><path d="M8.5 9a3.5 3.5 0 1 1 5.3 3c-1.2.7-1.8 1.4-1.8 2.7M12 18.7v.1" /></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2ZM15.5 11l5-3v8l-5-3" /></symbol>
+        <symbol id="i-camera-off" viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2ZM15.5 11l5-3v8l-5-3M3 3l18 18" /></symbol>
+        <symbol id="i-mouse" viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0 1 12 0v5a6 6 0 0 1-12 0ZM12 7v3" /></symbol>
+        <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.5 13V6.2a1.4 1.4 0 0 1 2.8 0V11M10.3 11V4.4a1.4 1.4 0 0 1 2.8 0V11M13.1 11V5.4a1.4 1.4 0 0 1 2.8 0V12M15.9 12V8a1.4 1.4 0 0 1 2.8 0v6.5c0 3.8-2.3 6.5-6 6.5-2.7 0-4.2-1-5.6-3.2L4.6 14c-.5-.8-.3-1.6.4-2 .7-.5 1.5-.3 2 .4l.5.6" /></symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      </defs>
+    </svg>
+
+    <main id="studio">
+      <canvas id="clay" tabindex="0" role="img" aria-label="Your clay. Turn it with the arrow keys."></canvas>
+      <div id="overlay" aria-hidden="true"></div>
+      <h1>Living Clay</h1>
+
+      <div id="start">
+        <button id="start-hands" class="pill strong" type="button"><svg><use href="#i-hand" /></svg>Use my hands</button>
+        <button id="start-mouse" class="pill" type="button"><svg><use href="#i-mouse" /></svg><span>Use the mouse</span></button>
+      </div>
+
+      <nav id="corner" aria-label="Studio">
+        <button id="guide" class="round" type="button" title="Guide"><svg><use href="#i-guide" /></svg></button>
+        <button id="music" class="round toggle" type="button" title="Music" aria-pressed="true"><svg><use href="#i-music" /></svg></button>
+        <button id="touch-sound" class="round toggle" type="button" title="Touch sounds" aria-pressed="true"><svg><use href="#i-touch" /></svg></button>
+        <button id="visit-room" class="round" type="button" title="Clay Room"><svg><use href="#i-room" /></svg></button>
+      </nav>
+
+      <div id="materials" class="shelf" role="group" aria-label="Material"></div>
+      <div id="glazes" class="shelf" role="group" aria-label="Glaze">
+        <input id="intensity" type="range" min="0" max="100" value="65" aria-label="Glaze intensity" />
+      </div>
+
+      <div id="history" role="group" aria-label="History">
+        <button id="undo" class="round" type="button" title="Undo" disabled><svg><use href="#i-undo" /></svg></button>
+        <button id="redo" class="round" type="button" title="Redo" disabled><svg><use href="#i-redo" /></svg></button>
+        <button id="new-clay" class="round toggle" type="button" title="New clay" aria-pressed="false"><svg><use href="#i-new" /></svg></button>
+      </div>
+
+      <nav id="steps" aria-label="Steps">
+        <button type="button" data-step="shape">Shape</button>
+        <button type="button" data-step="glaze">Glaze</button>
+        <button type="button" data-step="kiln">Fire</button>
+      </nav>
+
+      <div id="finale">
+        <button id="create-clay" class="pill" type="button"><svg><use href="#i-new" /></svg>New clay</button>
+        <button id="room-enter" class="pill strong" type="button"><svg><use href="#i-room" /></svg>Enter the Clay Room</button>
+        <button id="download-clay" class="pill" type="button"><svg><use href="#i-save" /></svg>Download</button>
+      </div>
+
+      <section id="lesson" aria-live="polite" hidden>
+        <h2 id="lesson-title"></h2>
+        <div id="lesson-dots" role="img"><i></i><i></i><i></i></div>
+        <button id="lesson-skip" class="round" type="button" title="Skip"><svg><use href="#i-close" /></svg></button>
+      </section>
+
+      <button id="camera" type="button" title="Camera" aria-pressed="false">
+        <video aria-hidden="true"></video>
+        <svg class="when-off"><use href="#i-camera" /></svg>
+        <svg class="when-blocked"><use href="#i-camera-off" /></svg>
+      </button>
+
+      <p id="speech" aria-live="polite" hidden></p>
+      <p id="toast" role="status"></p>
+    </main>
+
+    <dialog id="living-room" aria-labelledby="room-title">
+      <h2 id="room-title">Clay Room</h2>
+      <div id="room-floor" aria-label="Clay friends"></div>
+      <p id="room-status" role="status"></p>
+      <button id="room-next" class="round" type="button" title="Next room" hidden><svg><use href="#i-next" /></svg></button>
+      <button id="room-back" class="round" type="button" title="Back to the studio"><svg><use href="#i-close" /></svg></button>
+    </dialog>
+
+    <dialog id="join-room" aria-labelledby="join-title">
+      <form id="join-room-form">
+        <h2 id="join-title">Name your clay</h2>
+        <canvas id="join-portrait" width="256" height="256" aria-hidden="true"></canvas>
+        <input id="clay-name" name="name" type="text" maxlength="24" required autocomplete="off" aria-labelledby="join-title" />
+        <p id="join-error" role="status"></p>
+        <div class="row">
+          <button id="join-close" class="pill" type="button">Cancel</button>
+          <button id="join-submit" class="pill strong" type="submit">Join the public room</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
