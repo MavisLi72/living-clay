@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { centroid, computeNormals, extents, raycast, volume } from '../clay/geometry.js';
 import { knead, press } from '../clay/knead.js';
 import { createClayMesh, freshClay } from '../clay/mesh.js';
-import { keepWhole } from '../clay/sculpt.js';
+import { keepWhole, PINCH_REACH } from '../clay/sculpt.js';
 import { flatten, stretch } from '../clay/stretch.js';
 
 const LONGEST = 2.2;
@@ -119,4 +119,16 @@ test('hands reshape the clay but do not carry it off', () => {
   const whole = keepWhole(mesh, ball, carried);
   centroid(whole).forEach((n, i) => near(n, centroid(ball)[i], 1e-5));
   near(volume(whole, mesh.index), amount, amount * 1e-4);
+});
+
+test('a single pinch can draw past the whole-hand reach without tearing', () => {
+  const vertex = outermost(ball, [1, 0, 0]);
+  const grip = { hand: 1, vertex, radius: 0.36, move: [0.04, 0, 0] };
+  let shape = ball;
+  for (let i = 0; i < 64; i++)
+    shape = keepWhole(mesh, shape, knead(mesh, shape, normalsOf, [grip], PINCH_REACH));
+  const reach = shape[vertex * 3] - centroid(shape)[0];
+  assert.ok(reach > LONGEST && reach < PINCH_REACH, String(reach));
+  assert.ok(tangled(shape) < 0.01);
+  near(volume(shape, mesh.index), amount, amount * 0.01);
 });

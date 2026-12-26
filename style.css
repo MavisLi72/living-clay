@@ -484,7 +484,8 @@ dialog::backdrop {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: url('clay-room.webp') center 60% / cover no-repeat;
+  background: #e8ddcc url('rooms/meadow.webp') center 38% / cover no-repeat;
+  isolation: isolate;
 }
 #living-room > :is(h2, .round, #room-status) {
   position: absolute;
@@ -496,7 +497,7 @@ dialog::backdrop {
   margin: 0;
   font: 400 34px/1 var(--display);
   color: var(--porcelain);
-  text-shadow: 0 1px 0 #4d2f1c80, 0 2px 10px #4d2f1c80;
+  text-shadow: 0 2px 2px #4d2f1cca, 0 2px 12px #4d2f1cbd;
 }
 #room-back {
   top: var(--edge);
@@ -524,7 +525,7 @@ dialog::backdrop {
   left: 0;
   display: grid;
   justify-items: center;
-  width: clamp(112px, 18vw, 256px);
+  width: clamp(92px, min(15vw, 23vh), 230px);
   padding: 0;
   touch-action: manipulation;
 }
@@ -545,14 +546,20 @@ dialog::backdrop {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.room-greeting {
+#room-floor .room-greeting {
   position: absolute;
-  top: 12%;
-  right: -4%;
+  top: auto;
+  bottom: calc(100% + 2px);
+  right: 0;
+  font-size: clamp(12px, 1.3vw, 16px);
+  pointer-events: none;
+  z-index: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px #5b2b1426;
   padding: 5px 13px;
   border-radius: 16px;
   background: var(--porcelain);
-  font: 400 19px/1.1 var(--display);
+  font: 400 clamp(13px, 1.3vw, 18px)/1.1 var(--display);
 }
 #join-room {
   width: min(400px, calc(100% - 32px));
@@ -702,4 +709,31 @@ dialog::backdrop {
   #steps .ready {
     background: #efc7a8;
   }
+}
+
+#switch-studio {
+  position: absolute;
+  top: var(--edge);
+  left: calc(var(--edge) + 202px);
+  font: 500 17px/1 var(--text);
+  color: var(--copper);
+}
+body[data-scene='start'] #switch-studio {
+  left: var(--edge);
+}
+#start .pill { padding-inline: 24px; }
+@media (max-width: 760px), (max-height: 560px) {
+  body:not([data-scene='start']) #switch-studio {
+    left: var(--edge);
+    top: calc(var(--edge) + 114px);
+  }
+}
+@media (max-width: 365px) {
+  body:not([data-scene='start']) h1 { font-size: 19px; }
+}
+
+#room-floor button.room-clay {
+  background: transparent;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
 }

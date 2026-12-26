@@ -110,6 +110,8 @@ export class HandTracker {
       return {
         id: known?.id ?? `hand-${this.#nextId++}`,
         time,
+        // Keep the latest sample for release. Drawing and dragging still use shown.
+        measured: detection.points,
         palm: detection.palm,
         motion,
         world: nextShape(known, detection.world, seconds),
@@ -140,6 +142,6 @@ export class HandTracker {
           }),
         };
       });
-    return this.#hands.map(({ id, shown, world }) => ({ id, points: shown, world }));
+    return this.#hands.map(({ id, shown, measured, world }) => ({ id, points: shown, measured, world }));
   }
 }

@@ -150,3 +150,34 @@ test('one hand reported twice is one hand', () => {
   tracker.update([hand(0.3), hand(0.7)], 33);
   assert.equal(tracker.size, 2);
 });
+
+test('a pinch lets go on the measured open frame even during a fast retreat', async (t) => {
+  const { HandInput } = await import('../hands/input.js');
+  const { HandView } = await import('../hands/view.js');
+  const tracker = new HandTracker();
+  const view = new HandView();
+  const former = globalThis.document;
+  globalThis.document = { querySelector: () => null, elementFromPoint: () => null };
+  t.after(() => { if (former) globalThis.document = former; else delete globalThis.document; });
+  const stage = { screenBox: () => ({}), view: { width: 1000 }, unitsPerPixel: 0.005, push() {}, spin: { set() {} } };
+  const studio = { scene: 'shape', stage, clay: {}, startStroke() {}, sound: { touch() {} } };
+  const input = new HandInput(studio, { toolOf: () => null, canHold: () => false, grabWheel: () => false, hit: () => ({ vertex: 0 }), release() {} });
+  // Isolate gesture capture from mesh deformation.
+  input.kneader.update = () => {};
+  let now = 0;
+  const frame = (sample) => {
+    tracker.update([sample], now += 33);
+    const [visible] = view.show(tracker.frame(now, 16), 4 / 3, { width: 1000, height: 750 }, 16);
+    const [mark] = input.update([visible], now, 0.016);
+    return { visible, mark };
+  };
+  frame(hand());
+  const closed = hand(0.5, 0.5, { 4: [-0.05, -0.09], 8: [-0.05, -0.1] });
+  for (let i = 0; i < 20; i++) frame(closed);
+  assert.equal(input.kneader.busy, true);
+  const { visible, mark } = frame(hand(0.51));
+  assert.ok(pinchRatio(visible.points) < 0.36, 'displayed fingers have not caught up');
+  assert.ok(visible.measuredPinch > 0.36);
+  assert.equal(mark.state, 'open');
+  assert.equal(input.kneader.busy, false);
+});

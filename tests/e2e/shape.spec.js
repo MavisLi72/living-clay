@@ -30,7 +30,7 @@ test('dragging beside the clay turns it, and so do the arrow keys', async ({ pag
 });
 
 test('the lesson ends once every move has been tried', async ({ page, studio }) => {
-  await page.click('#start-mouse');
+  await page.click('#start-tutorial');
   await expect(page.locator('#lesson-title')).toHaveText('Pull');
   await studio.settle();
   for (let i = 0; i < 3; i++) {
@@ -90,10 +90,10 @@ test('new clay is thrown through the ring, and undo brings the old one back', as
 });
 
 test('a blocked camera leaves the mouse working and says how to allow it', async ({ page, studio }) => {
-  // Permission is requested before the player chooses an input method.
+  // Permission is requested before the player starts the lesson.
   await expect(page.locator('video')).toHaveCount(0);
   await expect(page.locator('#camera')).toHaveAttribute('data-state', /blocked|missing/, { timeout: 20_000 });
-  await page.click('#start-hands');
+  await page.click('#start-tutorial');
   await expect(page.locator('#camera')).toHaveAttribute('data-state', /blocked|missing/, { timeout: 20_000 });
   await expect(page.locator('#toast')).not.toBeEmpty();
   await page.click('#lesson-skip');

@@ -4,7 +4,7 @@ import { add, at, centroid, clamp, dot, raycast, scale, smoothstep, sub, volume 
 
 export const PINCH_RADIUS = 0.72;
 const THINNEST = 0.16;
-const LONGEST = 2.9;
+export const PINCH_REACH = 2.9;
 const ALONG = 0.42;
 const ACROSS = 0.12;
 
@@ -50,7 +50,7 @@ function resist(mesh, positions, normals, vertex, movement) {
   }
   const reach = sub(point, centroid(positions));
   if (dot(reach, direction) > 0)
-    give *= 1 - smoothstep(LONGEST * 0.72, LONGEST, Math.hypot(...reach));
+    give *= 1 - smoothstep(PINCH_REACH * 0.72, PINCH_REACH, Math.hypot(...reach));
   return scale(movement, give);
 }
 

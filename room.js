@@ -66,7 +66,7 @@ function fillOval(ctx, x, y, rx, ry) {
   ctx.fill();
 }
 
-function renderRoomClay(ctx, body, rig, step = 0, wave = null) {
+function renderRoomClay(ctx, body, rig, step = 0, wave = null, waveSide = 1) {
   const { arms, legs, face, faceScale, unit } = rig;
   const ink = INK;
   ctx.save();
@@ -75,7 +75,7 @@ function renderRoomClay(ctx, body, rig, step = 0, wave = null) {
   ctx.lineWidth = 6 * unit;
   for (const [i, [x, y]] of arms.entries()) {
     const side = i ? 1 : -1;
-    const greeting = i === 1 && wave !== null;
+    const greeting = side === waveSide && wave !== null;
     const wristX = x + side * (31 + (greeting ? wave * 9 : step * 4)) * unit;
     const wristY =
       y + (greeting ? -46 + wave * 8 : 12 - side * step * 9) * unit;
@@ -159,7 +159,62 @@ function showRoomPage(residents, number, total) {
   renderRoom(residents);
 }
 
+const roomScenes = ['tide', 'meadow', 'moon'];
+function changeRoomScene() {
+  const floor = document.getElementById('room-floor');
+  const choices = roomScenes.filter((scene) => scene !== floor.dataset.scene);
+  const scene = choices[Math.floor(Math.random() * choices.length)];
+  floor.dataset.scene = scene;
+  const picture = new Image();
+  picture.onload = () => {
+    if (floor.dataset.scene === scene) floor.style.backgroundImage = `url("${picture.src}")`;
+  };
+  picture.src = `rooms/${scene}.webp`;
+}
+
+function walkTo(actor, x, y, at, duration) {
+  actor.move = { fromX: actor.x, fromY: actor.y, targetX: x, targetY: y, at, duration };
+}
+
+// Pick two neighbours and let them meet on the same strip of floor.
+// Positions stay normalized so an encounter survives a window resize.
+function meetNeighbours(actors, floor, time) {
+  const ready = actors.filter((a) => a.body.naturalWidth && time > a.freeAt && time - a.waveAt > 2500);
+  if (ready.length < 2) return false;
+  const span = Math.max(1, floor.clientWidth - actors[0].card.offsetWidth - 24);
+  const depth = Math.max(1, floor.clientHeight * 0.69 - actors[0].card.offsetHeight - 18);
+  const first = ready.splice(Math.floor(Math.random() * ready.length), 1)[0];
+  const distance = (a) => Math.hypot((a.x - first.x) * span, (a.y - first.y) * depth);
+  const second = ready.sort((a, b) => distance(a) - distance(b))[0];
+  const pair = [first, second].sort((a, b) => a.x - b.x);
+  const gap = Math.min(0.46, first.card.offsetWidth * 0.5 / span);
+  const middle = Math.max(gap, Math.min(1 - gap, (first.x + second.x) / 2));
+  const y = (first.y + second.y) / 2;
+  const at = time + Math.min(1650, 500 + distance(second) * 1.8);
+  const dance = Math.random() < 0.45;
+  const lines = dance ? ['Dance?', 'Yes!'] : Math.random() < 0.5 ? ['Hey!', 'Hi!'] : ['Hi!', 'Hello!'];
+  const until = at + (dance ? 3000 : 2350);
+  for (const [i, actor] of pair.entries()) {
+    const side = i ? -1 : 1;
+    walkTo(actor, middle - side * gap, y, time, at - time);
+    actor.visit = { at, until, dance, side, partner: pair[1 - i], line: lines[i], delay: i * 620 };
+    actor.restedUntil = until;
+    actor.freeAt = until + 3200;
+  }
+  return until;
+}
+
+function endVisit(actor, time) {
+  if (!actor.visit) return;
+  for (const friend of [actor, actor.visit.partner]) {
+    friend.visit = null;
+    friend.move = null;
+    friend.restedUntil = time;
+  }
+}
+
 function loadRoomPage() {
+  changeRoomScene();
   if (roomEndpoint()) {
     refreshRoom();
     return;
@@ -216,6 +271,7 @@ function renderRoom(entries) {
   cancelAnimationFrame(roomAnimation);
   const columns = Math.min(entries.length, floor.clientWidth < 500 ? 3 : 5);
   const rows = Math.ceil(entries.length / Math.max(1, columns));
+  floor.classList.toggle('crowded', rows > 1);
   const now = performance.now();
   const actors = entries.map((entry, index) => {
     const card = document.createElement('button');
@@ -242,21 +298,25 @@ function renderRoom(entries) {
       ctx: canvas.getContext('2d'),
       rig: entry.rig,
       x: ((index % columns) + 0.5) / columns,
-      y: (Math.floor(index / columns) + 0.5) / rows,
+      y: rows === 1 ? 0.5 : 0.05 + 0.9 * Math.floor(index / columns) / (rows - 1),
       restedUntil: now + 350 + Math.random() * 1700,
       waveAt: -Infinity,
+      freeAt: now,
+      visit: null,
       pace: 0.8 + Math.random() * 0.45,
       move: null,
       pose: null,
     };
     body.src = entry.body;
     card.onpointerenter = (event) => {
-      if (event.pointerType !== 'mouse') return;
+      if (event.pointerType !== 'mouse' || actor.visit) return;
       actor.move = null;
       actor.restedUntil = Math.max(actor.restedUntil, performance.now() + 420);
     };
     card.onclick = () => {
       actor.waveAt = performance.now();
+      endVisit(actor, actor.waveAt);
+      greeting.textContent = 'Hi!';
       actor.restedUntil = actor.waveAt + 2350;
       actor.move = null;
       greeting.hidden = false;
@@ -266,26 +326,37 @@ function renderRoom(entries) {
   setRoomStatus(entries.length ? '' : 'Nobody’s here yet. Fire a clay and bring it in.');
   if (!actors.length) return;
 
+  let nextVisit = now + 1400;
   function animate(time) {
     const walking = !calmMotion.matches;
+    if (walking && actors.length > 1 && time >= nextVisit) {
+      const until = meetNeighbours(actors, floor, time);
+      nextVisit = until ? until + 1200 + Math.random() * 1500 : time + 500;
+    }
     for (const actor of actors) {
-      const waveAge = time - actor.waveAt;
-      const greeting = waveAge < 1850;
+      if (actor.visit && (!walking || time >= actor.visit.until)) endVisit(actor, time);
+      const visit = actor.visit;
+      const age = visit ? time - visit.at : -1;
+      const waveAge = visit ? age - visit.delay : time - actor.waveAt;
+      const greeting = waveAge >= 0 && waveAge < (visit ? 1150 : 1850);
+      if (greeting && actor.greeting.textContent !== (visit?.line ?? 'Hi!'))
+        actor.greeting.textContent = visit?.line ?? 'Hi!';
       actor.greeting.hidden = !greeting;
       if (!walking) {
         actor.move = null;
       } else if (!actor.move && !greeting && time > actor.restedUntil) {
-        const targetX = Math.random();
-        const targetY = Math.random();
+        // Walk toward an open patch instead of piling up on another friend.
+        let targetX, targetY;
+        for (let attempt = 0; attempt < 8; attempt++) {
+          targetX = Math.random();
+          targetY = Math.random();
+          if (actors.every((other) => other === actor || Math.hypot(
+            (targetX - (other.move?.targetX ?? other.x)) * floor.clientWidth,
+            (targetY - (other.move?.targetY ?? other.y)) * floor.clientHeight * 0.4,
+          ) > actor.card.offsetWidth * 1.1)) break;
+        }
         const distance = Math.hypot(targetX - actor.x, targetY - actor.y);
-        actor.move = {
-          fromX: actor.x,
-          fromY: actor.y,
-          targetX,
-          targetY,
-          at: time,
-          duration: (1400 + distance * 2200) / actor.pace,
-        };
+        walkTo(actor, targetX, targetY, time, (1400 + distance * 2200) / actor.pace);
       }
       let step = 0;
       if (actor.move) {
@@ -298,7 +369,7 @@ function renderRoom(entries) {
           Math.min(1, (1 - t) * 9);
         if (t >= 1) {
           actor.move = null;
-          actor.restedUntil = time + 750 + Math.random() * 1900;
+          actor.restedUntil = actor.visit?.until ?? time + 750 + Math.random() * 1900;
         }
       }
       const left =
@@ -306,17 +377,21 @@ function renderRoom(entries) {
         actor.x * Math.max(0, floor.clientWidth - actor.card.offsetWidth - 24);
       const availableHeight = floor.clientHeight - actor.card.offsetHeight - 18;
       // Leave the back wall clear while keeping the whole character in view.
-      const back = Math.max(0, Math.min(floor.clientHeight * 0.34, availableHeight));
+      const back = Math.max(0, Math.min(floor.clientHeight * 0.31, availableHeight));
       const top = back + actor.y * Math.max(0, availableHeight - back);
-      actor.card.style.transform = `translate(${left}px, ${top - Math.abs(step) * 3}px)`;
-      actor.card.style.zIndex = String(Math.round(top));
-      const wave =
-        waveAge < 1350
-          ? calmMotion.matches
-            ? 0
-            : Math.sin(waveAge / 60)
-          : null;
-      const pose = `${step.toFixed(1)}:${wave?.toFixed(1) ?? ''}`;
+      // Two hops in time, with each friend leaning toward the other.
+      const beat = visit?.dance && age > 1250 ? (age - 1250) / 1750 : 0;
+      const side = visit?.side ?? 1;
+      const hop = Math.abs(Math.sin(beat * Math.PI * 2));
+      if (beat) step = side * Math.sin(beat * Math.PI * 4);
+      const lean = age > 0 ? side * (4 + hop * 6) * Math.min(1, age / 180, (visit.until - time) / 180) : 0;
+      const lift = Math.abs(step) * 3 + hop * actor.card.offsetWidth * 0.14;
+      actor.card.style.transform = `translate(${left}px, ${top - lift}px) rotate(${lean}deg)`;
+      actor.card.style.zIndex = String(Math.round(top) + (greeting || age >= 0 ? floor.clientHeight : 0));
+      const wave = waveAge >= 0 && waveAge < (visit ? 950 : 1350)
+        ? walking ? Math.sin(waveAge / 60) : 0
+        : null;
+      const pose = `${step.toFixed(1)}:${wave?.toFixed(1) ?? ''}:${side}`;
       if (
         actor.body.complete &&
         actor.body.naturalWidth &&
@@ -324,7 +399,7 @@ function renderRoom(entries) {
       ) {
         actor.pose = pose;
         actor.ctx.clearRect(0, 0, spriteSize, spriteSize);
-        renderRoomClay(actor.ctx, actor.body, actor.rig, step, wave);
+        renderRoomClay(actor.ctx, actor.body, actor.rig, step, wave, side);
       }
     }
     roomAnimation = requestAnimationFrame(animate);

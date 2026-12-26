@@ -4,10 +4,11 @@ const span = (points, a, b) =>
 
 // Flat distances only: the depth of a fingertip is mostly guesswork. The palm's
 // width stands in for its length when the hand tips toward the camera.
-export function pinchRatio(points) {
-  const flat = points.map(({ x, y }) => ({ x, y }));
-  const palm = Math.max(span(flat, 0, 9), span(flat, 5, 17) * 1.2);
-  return span(flat, 4, 8) / Math.max(1e-6, palm);
+export function pinchRatio(points, aspect = 1) {
+  // Normalized camera coordinates have different units on the two axes.
+  const flat = (a, b) => Math.hypot((points[a].x - points[b].x) * aspect, points[a].y - points[b].y);
+  const palm = Math.max(flat(0, 9), flat(5, 17) * 1.2);
+  return flat(4, 8) / Math.max(1e-6, palm);
 }
 
 export function jointAngle(a, b, c) {

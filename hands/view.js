@@ -1,7 +1,7 @@
 // Turns tracked hands into hands on the window: mirrored, enlarged a little so
 // the edges are within reach, and always the same size beside the clay, however
 // near or far from the camera someone sits.
-import { palmCenter } from './gestures.js';
+import { palmCenter, pinchRatio } from './gestures.js';
 
 const REACH = 1.2;
 const HAND = 0.155;
@@ -40,7 +40,7 @@ export class HandView {
   show(hands, cameraAspect, window, elapsed) {
     const ease = 1 - Math.exp(-elapsed / SIZE_MS);
     const sizes = new Map();
-    const shown = hands.map(({ id, points, world }) => {
+    const shown = hands.map(({ id, points, measured, world }) => {
       const wide = toWindow(points, cameraAspect, window);
       const size = squareOn(wide, world);
       const before = this.#sizes.get(id) ?? size;
@@ -50,6 +50,7 @@ export class HandView {
       const fit = handSize(window) / smooth;
       return {
         id,
+        measuredPinch: measured && pinchRatio(measured, cameraAspect),
         points: wide.map(({ x, y, z }) => ({ x: palm.x + (x - palm.x) * fit, y: palm.y + (y - palm.y) * fit, z })),
         view: world.map(({ x, y, z }) => ({ x: -x, y: -y, z })),
         near: Math.log(smooth),

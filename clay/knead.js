@@ -21,19 +21,19 @@ const CROWDED = 0.16;
 const ROOMY = 0.42;
 
 // `contacts`: [{ hand, vertex, radius, move }], each move in the clay's own space.
-export function knead(mesh, positions, normalsOf, touching) {
-  const { positions: drawn, contacts } = stretch(positions, touching, LONGEST);
+export function knead(mesh, positions, normalsOf, touching, reach = LONGEST) {
+  const { positions: drawn, contacts } = stretch(positions, touching, reach);
   const longest = Math.max(...contacts.map(({ move }) => Math.hypot(...move)));
   if (!(longest > 1e-6)) return drawn;
   const steps = Math.min(MOST_STEPS, Math.ceil(longest / LONGEST_STEP));
   const share = Math.min(1 / steps, LONGEST_STEP / longest);
   let shape = drawn;
-  for (let i = 0; i < steps; i++) shape = step(mesh, shape, normalsOf(shape), contacts, share);
+  for (let i = 0; i < steps; i++) shape = step(mesh, shape, normalsOf(shape), contacts, share, reach);
   return keepVolume(mesh, shape, volume(positions, mesh.index));
 }
 
-function step(mesh, positions, normals, contacts, share) {
-  const holds = resist(positions, normals, keepApart(positions, contacts.map((contact) => ({ ...contact, move: scale(contact.move, share) }))));
+function step(mesh, positions, normals, contacts, share, reach) {
+  const holds = resist(positions, normals, keepApart(positions, contacts.map((contact) => ({ ...contact, move: scale(contact.move, share) }))), reach);
   const field = displacement(positions, holds);
   const centre = centroid(positions);
   let most = 0;
@@ -50,8 +50,8 @@ function step(mesh, positions, normals, contacts, share) {
     // Every part of it, held or not, stays within reach of the wheel.
     const far = Math.sqrt(px * px + py * py + pz * pz);
     const out = (x * px + y * py + z * pz) / (far || 1);
-    if (out > 0 && far > LONGEST * 0.72) {
-      const held = (out * smoothstep(LONGEST * 0.72, LONGEST, far)) / far;
+    if (out > 0 && far > reach * 0.72) {
+      const held = (out * smoothstep(reach * 0.72, reach, far)) / far;
       x -= px * held;
       y -= py * held;
       z -= pz * held;
@@ -87,7 +87,7 @@ function keepApart(positions, contacts) {
 }
 
 // Two fingers cannot meet through the clay, and it cannot stretch forever.
-function resist(positions, normals, contacts) {
+function resist(positions, normals, contacts, maxReach) {
   const centre = centroid(positions);
   const points = contacts.map(({ vertex }) => at(positions, vertex));
   const faces = contacts.map(({ vertex }) => at(normals, vertex));
@@ -105,7 +105,7 @@ function resist(positions, normals, contacts) {
     });
     const reach = sub(point, centre);
     const far = Math.hypot(...reach);
-    if (dot(reach, direction) > 0) give *= 1 - smoothstep(LONGEST * 0.72, LONGEST, far);
+    if (dot(reach, direction) > 0) give *= 1 - smoothstep(maxReach * 0.72, maxReach, far);
     // Digging toward the middle gets harder the deeper it goes.
     else if (dot(reach, direction) < -0.5 * far) give *= smoothstep(KEEP_CENTRE * 0.8, KEEP_CENTRE * 2, far);
     // Pulling takes a handful; pushing in is done with the whole breadth of it.

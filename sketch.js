@@ -138,15 +138,16 @@ window.addEventListener('blur', () => tools.releaseAll());
 window.addEventListener('resize', fitWindow);
 
 // ——— Buttons ———
-function begin(withHands) {
-  studio.go('shape');
-  if (withHands) void camera.start();
-  else if (camera.state === 'on' || camera.state === 'starting') camera.stop();
-  lesson.start(withHands);
+// Mouse and touch remain available while the camera connects or is off.
+function startTutorial() {
+  lesson.start(camera.state === 'on' || camera.state === 'starting');
 }
-$('start-hands').onclick = () => begin(true);
-$('start-mouse').onclick = () => begin(false);
-$('guide').onclick = () => (studio.lesson ? lesson.finish() : lesson.start(camera.state === 'on'));
+$('start-tutorial').onclick = () => {
+  studio.go('shape');
+  startTutorial();
+};
+$('skip-tutorial').onclick = () => studio.go('shape');
+$('guide').onclick = () => (studio.lesson ? lesson.finish() : startTutorial());
 $('undo').onclick = () => studio.undo();
 $('redo').onclick = () => studio.redo();
 $('new-clay').onclick = () => (studio.scene === 'toss' ? studio.cancelToss() : studio.startToss());
@@ -160,7 +161,6 @@ for (const [id, apply] of [['music', (on) => sound.setMusic(on)], ['touch-sound'
   };
 }
 tools.onPractice = (move) => lesson.practised(move);
-if (matchMedia('(pointer: coarse)').matches) $('start-mouse').querySelector('span').textContent = 'Use touch';
 
 // ——— Ghost hand ———
 function guideMove(now) {

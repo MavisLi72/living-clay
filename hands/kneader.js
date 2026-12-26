@@ -3,7 +3,7 @@
 // together: filter out shared motion so a drifting pair cannot rotate the clay.
 import { at, smoothstep, volume } from '../clay/geometry.js';
 import { knead, overlap, press } from '../clay/knead.js';
-import { keepWhole } from '../clay/sculpt.js';
+import { keepWhole, PINCH_REACH } from '../clay/sculpt.js';
 import { rub, settle } from '../clay/smooth.js';
 import { squeezing, takeUp } from './hold.js';
 import { FLAT, TIPS } from './pose.js';
@@ -15,6 +15,10 @@ const PINCH = 0.36;
 export const EDGE_REACH = 46;
 const SOFT_MS = 30;
 const STIFF_MS = 70;
+// A pinch already follows filtered fingertips. Give it less additional lag
+// than a whole handful, while keeping the difference between stiff and soft.
+const PINCH_STIFF_MS = 26;
+const PINCH_SOFT_MS = 16;
 const MOST_OWED = 0.3;
 const ARRIVED = 0.004;
 const STILL = 0.012;
@@ -113,6 +117,7 @@ export class Kneader {
     const hold = this.#holds.get(id);
     if (!hold) return;
     this.#holds.delete(id);
+    if (hold.squeeze.kind === 'pinch' && !this.busy) this.#slumpUntil = -Infinity;
     if (hold.reached > DRAWN_OUT) this.tools.onPractice?.('pull');
   }
 
@@ -234,7 +239,10 @@ export class Kneader {
 
   #knead(moves, seconds, now) {
     const { studio, stage } = this;
-    const share = 1 - Math.exp((-seconds * 1000) / (STIFF_MS + (SOFT_MS - STIFF_MS) * studio.softness));
+    const singlePinch = moves.length === 1 && moves[0].hold?.squeeze.kind === 'pinch';
+    const stiff = singlePinch ? PINCH_STIFF_MS : STIFF_MS;
+    const soft = singlePinch ? PINCH_SOFT_MS : SOFT_MS;
+    const share = 1 - Math.exp((-seconds * 1000) / (stiff + (soft - stiff) * studio.softness));
     const contacts = [];
     for (const { id: hand, parts } of moves) for (const { grip, move, firm } of parts) {
       if (size(minus(grip.place, grip.still)) > STILL) Object.assign(grip, { still: grip.place, movedAt: now });
@@ -246,7 +254,7 @@ export class Kneader {
     if (!contacts.some(({ grip }) => size(grip.owed) > ARRIVED)) return contacts;
     const before = studio.clay.positions;
     studio.record('knead');
-    const positions = knead(studio.mesh, before, (shape) => stage.normalsOf(shape), contacts);
+    const positions = knead(studio.mesh, before, (shape) => stage.normalsOf(shape), contacts, singlePinch ? PINCH_REACH : undefined);
     studio.set({ positions });
     const most = Math.max(...contacts.map(({ vertex }) => size(minus(at(positions, vertex), at(before, vertex)))));
     this.#felt(most, seconds, moves.length, now);

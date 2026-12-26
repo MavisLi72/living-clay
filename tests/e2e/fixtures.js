@@ -43,10 +43,9 @@ export class StudioPage {
     this.page = page;
   }
 
-  // Begin with the mouse and leave the lesson.
+  // Go straight to the clay with all inputs enabled.
   async begin() {
-    await this.page.click('#start-mouse');
-    await this.page.click('#lesson-skip');
+    await this.page.click('#skip-tutorial');
     await expect(this.page.locator('body')).toHaveAttribute('data-scene', 'shape');
     await this.settle();
   }

@@ -3,7 +3,7 @@
 // a pointing finger paints.
 import { isPointing } from './gestures.js';
 import { RELAXED, nextGrip } from './grip.js';
-import { nextPinch } from './pinch.js';
+import { isOpen, nextPinch } from './pinch.js';
 import { EDGE_REACH, Kneader } from './kneader.js';
 import { FIST, PADS, TIPS, readPose } from './pose.js';
 
@@ -100,9 +100,21 @@ export class HandInput {
     this.#found(hand, now);
     const state = this.#stateOf(id);
     state.palm = pose.palm;
+    // Let go before the filtered hand catches up. Otherwise the retreating
+    // fingers and the clay's pending motion both keep pulling after release.
+    const wheel = this.tools.toolOf(id) === 'wheel';
+    const sculpting = this.kneader.holds(id) && state.grip.kind === 'pinch';
+    if ((wheel || sculpting) && isOpen(hand.measuredPinch ?? pose.pinch)) {
+      this.#letGo(id, state);
+      state.grip = RELAXED;
+      return { ...pose.pinchAt, state: 'open' };
+    }
+    // Curling spare fingers during a pull shouldn't take a new handful.
+    // A deliberate fist can still switch to full-hand kneading.
+    if (sculpting && pose.closed >= FIST) return this.#kneading(hand, 'pinch');
     // Once the wheel is caught, only thumb/index separation controls it.
     // Curling the other fingers must not turn this into a clay grab.
-    if (this.tools.toolOf(id) === 'wheel') {
+    if (wheel) {
       const pinch = nextPinch(state.grip.pinch, pose.pinch, now);
       if (dialogOpen() || !pinch.pinched) {
         this.tools.release(id, { dropped: dialogOpen() });
