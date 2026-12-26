@@ -90,6 +90,9 @@ test('new clay is thrown through the ring, and undo brings the old one back', as
 });
 
 test('a blocked camera leaves the mouse working and says how to allow it', async ({ page, studio }) => {
+  // Permission is requested before the player chooses an input method.
+  await expect(page.locator('video')).toHaveCount(0);
+  await expect(page.locator('#camera')).toHaveAttribute('data-state', /blocked|missing/, { timeout: 20_000 });
   await page.click('#start-hands');
   await expect(page.locator('#camera')).toHaveAttribute('data-state', /blocked|missing/, { timeout: 20_000 });
   await expect(page.locator('#toast')).not.toBeEmpty();

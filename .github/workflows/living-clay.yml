@@ -1,0 +1,47 @@
+name: Publish Living Clay
+on:
+  push:
+    branches: [main, feat/3d-clay-kneading]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: living-clay-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: classic
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: feat/3d-clay-kneading
+          path: sculpture
+          persist-credentials: false
+      - name: Assemble separate sites
+        run: |
+          set -eo pipefail
+          mkdir -p public/3d
+          git -C classic archive HEAD -- . ':!3d' ':!room-server' ':!.github' | tar -x -C public
+          git -C sculpture archive HEAD -- . ':!tests' ':!room-server' ':!.github' ':!.gitignore' ':!package*.json' ':!serve.js' ':!playwright.config.js' | tar -x -C public/3d
+          test -s public/index.html
+          test -s public/3d/index.html
+          test -s public/sketch.js
+          test -s public/3d/sketch.js
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v5

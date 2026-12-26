@@ -82,10 +82,9 @@
         <button id="lesson-skip" class="round" type="button" title="Skip"><svg><use href="#i-close" /></svg></button>
       </section>
 
-      <button id="camera" type="button" title="Camera" aria-pressed="false">
-        <video aria-hidden="true"></video>
-        <svg class="when-off"><use href="#i-camera" /></svg>
-        <svg class="when-blocked"><use href="#i-camera-off" /></svg>
+      <button id="camera" class="round" type="button" aria-label="Camera" title="Camera" aria-pressed="false">
+        <svg class="when-active"><use href="#i-camera" /></svg>
+        <svg class="when-inactive"><use href="#i-camera-off" /></svg>
       </button>
 
       <p id="speech" aria-live="polite" hidden></p>

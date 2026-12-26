@@ -37,7 +37,8 @@ const tracker = new HandTracker();
 const handView = new HandView();
 const dialogCursors = new DialogCursors();
 const handInput = new HandInput(studio, tools);
-const camera = new HandCamera($('camera').querySelector('video'), {
+// Feed the tracker offscreen. Camera pixels never enter the page layout.
+const camera = new HandCamera(document.createElement('video'), {
   onHands: (hands, time) => {
     tracker.update(hands, time);
     if (drawing && hands.length) stage.share.report(performance.now() - time);
@@ -74,6 +75,7 @@ function showControls() {
 function showCamera(state) {
   const button = $('camera');
   button.dataset.state = state;
+  button.title = state === 'on' ? 'Turn camera off' : state === 'starting' ? 'Cancel camera startup' : 'Turn camera on';
   button.setAttribute('aria-pressed', String(state === 'on'));
   if (state === 'on' || state === 'starting') return;
   handInput.clear();
@@ -139,10 +141,11 @@ window.addEventListener('resize', fitWindow);
 function begin(withHands) {
   studio.go('shape');
   if (withHands) void camera.start();
+  else if (camera.state === 'on' || camera.state === 'starting') camera.stop();
   lesson.start(withHands);
 }
 $('start-hands').onclick = () => begin(true);
-$('start-mouse').onclick = () => begin(camera.state === 'on');
+$('start-mouse').onclick = () => begin(false);
 $('guide').onclick = () => (studio.lesson ? lesson.finish() : lesson.start(camera.state === 'on'));
 $('undo').onclick = () => studio.undo();
 $('redo').onclick = () => studio.redo();
@@ -248,15 +251,7 @@ if (!studio.resume()) studio.go('start');
 stage.frameCamera(0, true);
 stage.settle(0, true);
 
-async function openCameraIfAllowed() {
-  try {
-    const permission = await navigator.permissions.query({ name: 'camera' });
-    if (permission.state === 'granted') await camera.start();
-  } catch {
-    // Some browsers cannot say; the camera then waits for its button.
-  }
-}
-void openCameraIfAllowed();
+void camera.start();
 void renderSwatches(stage, materials.addSwatch).catch((error) => console.warn('Could not draw the material samples.', error));
 
 export { camera, lesson, sound, stage, studio, tools, tracker };
