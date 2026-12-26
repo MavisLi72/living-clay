@@ -55,7 +55,7 @@ function setupStudioMusic() {
   };
 
   async function startMusic() {
-    if (!enabled || !music.paused) return;
+    if (document.hidden || !enabled || !music.paused) return;
     try {
       await music.play();
     } catch (error) {
@@ -73,6 +73,10 @@ function setupStudioMusic() {
     if (!button.contains(event.target)) void startMusic();
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) music.pause();
+    else void startMusic();
+  });
   window.addEventListener('click', startOnInteraction, { capture: true });
   window.addEventListener('keydown', startOnInteraction, { capture: true });
   button.onclick = () => {

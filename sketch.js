@@ -953,7 +953,7 @@ function validHand(h) {
   );
 }
 function gotHands(results, error) {
-  if (!cameraOn) return;
+  if (!cameraOn || document.hidden) return;
   if (error) {
     clearTracking();
     setStatus('Hand tracking interrupted.');

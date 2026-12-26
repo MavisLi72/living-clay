@@ -123,11 +123,11 @@ summary:focus-visible {
   outline: 3px solid #ae5a36;
   outline-offset: 4px;
 }
-button:enabled:hover,
+button:not(.room-clay):enabled:hover,
 #textures summary:hover {
   background-color: white;
 }
-button:enabled:active,
+button:not(.room-clay):enabled:active,
 summary:active {
   translate: 0 2px;
   box-shadow: none;
@@ -534,7 +534,7 @@ dialog::backdrop {
   height: clamp(310px, 52vh, 480px);
   overflow: hidden;
   border-radius: 14px;
-  background: #e8ddcc url("clay-room.webp") center 17% / cover no-repeat;
+  background: #e8ddcc url("rooms/meadow.webp") center 38% / cover no-repeat;
 }
 .room-clay {
   position: absolute;
@@ -548,16 +548,23 @@ dialog::backdrop {
   background: transparent;
   touch-action: manipulation;
 }
-.room-clay:hover {
-  background: transparent;
+#room-floor.crowded .room-clay {
+  width: clamp(70px, 13%, 110px);
+  gap: 1px;
 }
 .room-clay:focus-visible {
   outline: 2px solid #789182;
 }
-.room-greeting {
+#room-floor .room-greeting {
   position: absolute;
-  top: 25%;
-  right: 1px;
+  top: auto;
+  bottom: calc(100% + 2px);
+  right: 0;
+  font-size: clamp(12px, 1.3vw, 16px);
+  pointer-events: none;
+  z-index: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px #5b2b1426;
   padding: 4px 8px;
   background: #fff9ec;
   border: 1px solid #d5c5b1;
@@ -606,7 +613,13 @@ dialog::backdrop {
 @media (max-width: 600px) {
   #room-floor {
     height: clamp(350px, 61vh, 480px);
-    background-position: 12% center;
+    background-position: center;
+  }
+  .room-header {
+    flex-wrap: wrap;
+  }
+  .room-header h2 {
+    white-space: nowrap;
   }
   .room-name {
     font-size: 12px;
@@ -956,4 +969,34 @@ body:has(#throw-guide:not([hidden])) #status {
 }
 #studio-controls[hidden] + .utilities {
   margin-left: auto;
+}
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#switch-studio {
+  font-size: 15px;
+  padding: 0;
+  width: 48px;
+  height: 39px;
+  color: var(--sage);
+}
+@media (max-width: 680px) {
+  .studio-brand { gap: 7px; }
+  #switch-studio { font-size: 13px; width: 40px; height: 35px; }
+}
+@media (max-width: 444px) {
+  #visit-room { font-size: 0; gap: 0; width: 36px; height: 36px; padding: 0; }
+  #visit-room svg { display: block; width: 18px; height: 18px; }
+}
+@media (max-width: 345px) {
+  h1 img { display: none; }
+}
+
+#room-floor button.room-clay {
+  background: transparent;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
 }
