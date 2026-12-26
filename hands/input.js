@@ -3,6 +3,7 @@
 // a pointing finger paints.
 import { isPointing } from './gestures.js';
 import { RELAXED, nextGrip } from './grip.js';
+import { nextPinch } from './pinch.js';
 import { EDGE_REACH, Kneader } from './kneader.js';
 import { FIST, PADS, TIPS, readPose } from './pose.js';
 
@@ -85,7 +86,7 @@ export class HandInput {
     // Beside the clay, not resting somewhere below it or away from it.
     const beside = ({ pose: { palm }, size }) => palm.y > top - size && palm.y < bottom && palm.x > left - size * 3 && palm.x < right + size * 3;
     const across = (a, b) => (a.pose.palm.x - x) * (b.pose.palm.x - x) < 0 && beside(a) && beside(b);
-    return hands.filter(({ id }) => !this.kneader.holds(id)).flatMap((hand) => {
+    return hands.filter(({ id }) => this.tools.toolOf(id) !== 'wheel' && !this.kneader.holds(id)).flatMap((hand) => {
       if (!closed(hand)) return this.#stateOf(hand.id).grip.kind ? [] : [hand];
       const partner = hands.find((other) => other !== hand && (this.kneader.busyWith(other.id) || (closed(other) && across(hand, other))));
       if (!partner) return [];
@@ -99,6 +100,19 @@ export class HandInput {
     this.#found(hand, now);
     const state = this.#stateOf(id);
     state.palm = pose.palm;
+    // Once the wheel is caught, only thumb/index separation controls it.
+    // Curling the other fingers must not turn this into a clay grab.
+    if (this.tools.toolOf(id) === 'wheel') {
+      const pinch = nextPinch(state.grip.pinch, pose.pinch, now);
+      if (dialogOpen() || !pinch.pinched) {
+        this.tools.release(id, { dropped: dialogOpen() });
+        state.grip = RELAXED;
+        return { ...pose.pinchAt, state: 'open' };
+      }
+      state.grip = { ...state.grip, pinch };
+      if (!pinch.openSince) this.tools.move(id, pose.pinchAt.x, pose.pinchAt.y);
+      return { ...pose.pinchAt, state: 'hold' };
+    }
     const before = state.grip.kind;
     state.grip = nextGrip(state.grip, { ...pose, pointing: this.#points(state, hand, now) }, now);
     const { kind } = state.grip;
@@ -151,8 +165,6 @@ export class HandInput {
     if (this.studio.scene !== 'glaze' || dialogOpen()) state.slider = null;
     const steering = !state.grip.easing;
     if (state.slider) this.#slide(state, at.x, steering, now);
-    else if (this.tools.toolOf(id) === 'wheel' && (!steering || kind !== 'pinch' || dialogOpen()))
-      this.tools.release(id);
     else if (steering) this.tools.move(id, at.x, at.y);
     return { ...at, state: this.tools.toolOf(id) ? 'hold' : 'pinch' };
   }

@@ -141,3 +141,22 @@ test('only a pinch on the rim turns the wheel and releasing stops it', async ({ 
   expect(after.kneading).toBe(0);
   expect(await page.evaluate(async () => (await import('/sketch.js')).stage.spin.length())).toBe(0);
 });
+
+test('a wheel pinch can cross the clay and reverse without letting go', async ({ studio }) => {
+  await studio.begin();
+  const { box, turn } = await studio.state();
+  const [rim] = await studio.wheelPath();
+  const through = { x: box.x, y: box.y };
+  const right = { x: box.right + 45, y: box.y };
+  await studio.play([...hold([{ pose: 'open', ...rim }], 8), ...hold([{ pose: 'pinch', ...rim }], 6),
+    ...between(rim, through, 16, 'pinch'), ...hold([{ pose: 'pinch', ...through }], 6)]);
+  const middle = await studio.state();
+  await studio.play([...between(through, right, 16, 'pinch'), ...hold([{ pose: 'pinch', ...right }], 6)]);
+  const beyond = await studio.state();
+  await studio.play([...between(right, through, 16, 'pinch'), ...hold([{ pose: 'open', ...through }], 8)]);
+  const back = await studio.state();
+  expect(middle.turn[1] - turn[1]).toBeGreaterThan(0.08);
+  expect(beyond.turn[1] - middle.turn[1]).toBeGreaterThan(0.08);
+  expect(beyond.turn[1] - back.turn[1]).toBeGreaterThan(0.08);
+  expect(back.kneading).toBe(0);
+});

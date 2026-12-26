@@ -91,28 +91,34 @@ export class Tools {
     return Math.abs(mouth.x - x) < reach && Math.abs(mouth.y - y) < reach * 1.1;
   }
 
-  // Only a new pinch can pick up the visible rim. Leaving it ends the
-  // gesture, so drifting back over it cannot restart the wheel.
+  // Hit-test once. The pinch owns the wheel until it opens or tracking ends,
+  // even when the fingers cross the clay or leave the rim.
   grabWheel(id, { x, y }) {
     const { stage, studio } = this;
     if (studio.busy || studio.carried || this.busy || ['start', 'firing', 'toss'].includes(studio.scene)) return false;
     if (!stage.onWheel(x, y) || this.hit(x, y)) return false;
     stage.spin.set(0, 0);
-    let anchor = x;
+    const radiansPerPixel = stage.unitsPerPixel * 0.62;
+    let startX = x;
+    let turning = false;
     let travelled = 0;
     this.#active.set(id, {
       name: 'wheel', x, y,
-      follow: (tool) => {
-        if (this.kneading || !stage.onWheel(tool.x, tool.y) || this.hit(tool.x, tool.y)) {
-          this.release(id);
-          return;
+      follow: (tool, seconds) => {
+        // Ignore the initial tremor once. Don't add a dead zone every time
+        // the hand slows down or changes direction.
+        if (!turning) {
+          const dx = tool.x - startX;
+          if (Math.abs(dx) <= 5) return;
+          startX += Math.sign(dx) * 5;
+          turning = true;
         }
-        const dx = tool.x - anchor;
-        // Absorb tracking jitter and cap sudden jumps. No pitch or momentum.
-        if (Math.abs(dx) <= 7) return;
-        const drag = dx - Math.sign(dx) * 7;
-        anchor += drag;
-        const yaw = Math.max(-0.14, Math.min(0.14, drag * stage.unitsPerPixel * 0.62));
+        // Follow the total drag, so fast frames never lose part of a swipe.
+        const remaining = (tool.x - startX) * radiansPerPixel - travelled;
+        if (Math.abs(remaining) < 0.0001) return;
+        const eased = remaining * (1 - Math.exp(-seconds / 0.034));
+        const limit = 7 * seconds;
+        const yaw = Math.max(-limit, Math.min(limit, eased));
         stage.turn(yaw, 0);
         travelled += yaw;
         studio.wake();
