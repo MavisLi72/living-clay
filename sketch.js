@@ -197,7 +197,29 @@ function setup() {
   for (const event of ['pointermove', 'pointerdown', 'keydown', 'click']) {
     window.addEventListener(event, notePotteryActivity, { passive: true });
   }
-  startCamera();
+  let pausedAt = 0;
+  let restoreCamera = false;
+  window.addEventListener('studio-pause', () => {
+    pausedAt = millis();
+    restoreCamera = cameraOn || cameraStarting;
+    releaseStudioInput();
+    stopCamera();
+    noLoop();
+  });
+  window.addEventListener('studio-resume', () => {
+    const elapsed = millis() - pausedAt;
+    lastMoistureFrame += elapsed;
+    lastKneadAt += elapsed;
+    notePotteryActivity();
+    loop();
+    if (restoreCamera) startCamera();
+  });
+  // A fast switch can happen while the initial p5 setup is still pending.
+  if (document.documentElement.hasAttribute('data-studio-paused')) {
+    pausedAt = millis();
+    restoreCamera = true;
+    noLoop();
+  } else startCamera();
 }
 function setStatus(message) {
   const label = document.getElementById('status');

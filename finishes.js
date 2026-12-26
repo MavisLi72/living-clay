@@ -55,7 +55,7 @@ function setupStudioMusic() {
   };
 
   async function startMusic() {
-    if (document.hidden || !enabled || !music.paused) return;
+    if (document.hidden || document.documentElement.hasAttribute('data-studio-paused') || !enabled || !music.paused) return;
     try {
       await music.play();
     } catch (error) {
@@ -73,10 +73,13 @@ function setupStudioMusic() {
     if (!button.contains(event.target)) void startMusic();
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) music.pause();
+  const syncPlayback = () => {
+    if (document.hidden || document.documentElement.hasAttribute('data-studio-paused')) music.pause();
     else void startMusic();
-  });
+  };
+  window.addEventListener('studio-pause', syncPlayback);
+  window.addEventListener('studio-resume', syncPlayback);
+  document.addEventListener('visibilitychange', syncPlayback);
   window.addEventListener('click', startOnInteraction, { capture: true });
   window.addEventListener('keydown', startOnInteraction, { capture: true });
   button.onclick = () => {
