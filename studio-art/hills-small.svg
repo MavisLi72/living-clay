@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 860" preserveAspectRatio="xMidYMax slice">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#faead3"/><stop offset="1" stop-color="#fff3d4"/></linearGradient>
+  <g id="daisy">
+   <path fill="#617e52" d="M0 48Q-29 22-3 36L0 0L3 30Q28 14 4 36V57H1Z"/>
+   <path fill="#fff8e4" d="M-6-7C-10-28 13-25 8-7C25-17 29 5 10 5C27 23 1 28 0 10C-10 30-29 13-11 4C-35-3-17-22-6-7"/>
+   <circle r="7" fill="#e7a338"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H440V860H0Z"/>
+ <circle fill="#fbd79d" cx="365" cy="145" r="48"/>
+ <path fill="#fffbed" d="M277 185Q278 163 308 163C315 118 374 100 395 152Q449 136 465 185Q332 198 277 185M-23 176C-24 135 19 128 39 139Q76 84 113 154Q142 151 153 180Q110 188-23 176"/>
+ <path fill="#dad7a1" d="M0 555Q77 578 205 688Q357 566 440 550V860H0Z"/>
+ <path fill="#b0c18c" d="M0 622Q171 639 237 686Q386 584 440 609V860H0Z"/>
+ <path fill="#dadca5" d="M0 768Q196 636 440 664V860H0Z"/>
+ <path fill="#f1e5b7" d="M182 860Q357 746 246 679C405 748 316 810 300 860"/>
+ <path fill="#94af79" d="M0 682Q112 700 190 860H0ZM440 685Q337 766 321 860H440"/>
+ <path fill="#769663" d="M0 763Q52 727 62 793Q129 773 144 860H0M440 717Q390 704 389 787Q344 770 337 860H440"/>
+ <use href="#daisy" transform="translate(40 755) rotate(-13) scale(.9)"/>
+ <use href="#daisy" transform="translate(105 809) rotate(17) scale(.62)"/>
+ <use href="#daisy" transform="translate(405 742) rotate(21) scale(.87)"/>
+ <use href="#daisy" transform="translate(363 814) rotate(-16) scale(.65)"/>
+</svg>

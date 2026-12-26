@@ -224,17 +224,19 @@ function drawSpeechBubble() {
     : speech.line;
   const box = bounds();
   push();
-  textFont('Georgia');
-  textSize(17);
+  textFont('Nunito');
+  const fontSize = constrain(16 * width / Math.max(1, drawingContext.canvas.clientWidth), 16, 31);
+  const leading = Math.ceil(fontSize * 1.23);
+  textSize(fontSize);
   const lines = [''];
   for (const word of line.split(' ')) {
     const i = lines.length - 1;
     const next = lines[i] ? lines[i] + ' ' + word : word;
-    if (lines[i] && textWidth(next) > 220) lines.push(word);
+    if (lines[i] && textWidth(next) > 14 * fontSize) lines.push(word);
     else lines[i] = next;
   }
   const w = Math.max(112, ...lines.map((line) => textWidth(line) + 30));
-  const boxHeight = 24 + 20 * lines.length;
+  const boxHeight = 24 + leading * lines.length;
   const preferred = fired ? (line === 'Hi, friend!' ? 1 : 3) : speech.preferred;
   const placement = placeSpeechBubble(box, w, boxHeight, preferred);
   if (!fired && placement.side < 4) lastSpeechSide = placement.side;
@@ -268,7 +270,7 @@ function drawSpeechBubble() {
   }
   fill('#54443a');
   textAlign(CENTER, CENTER);
-  for (const [i, row] of lines.entries()) text(row, 0, 22 + i * 20);
+  for (const [i, row] of lines.entries()) text(row, 0, 12 + (i + 0.5) * leading);
   pop();
 }
 

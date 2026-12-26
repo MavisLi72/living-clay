@@ -4,47 +4,110 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Living Clay</title>
-    <meta name="living-room-api" content="https://living-clay-room.in-the-wild-interactive-media-art.workers.dev/room" />
-    <script src="https://cdn.jsdelivr.net/npm/p5@2.0.5/lib/p5.min.js"></script>
-    <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
-    <link rel="stylesheet" href="style.css?v=room-join-1" />
+    <link rel="icon" href="studio-art/mark.svg" />
+    <link
+      rel="preload"
+      href="studio-art/fraunces.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta
+      name="living-room-api"
+      content="https://living-clay-room.in-the-wild-interactive-media-art.workers.dev/room"
+    />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/p5@2.0.5/lib/p5.min.js"
+    ></script>
+    <script defer src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
+    <link rel="stylesheet" href="style.css?v=meadow-1" />
   </head>
-  <body>
-    <header><h1>Living Clay</h1></header>
-    <div id="studio-controls" class="controls">
-      <button id="help" type="button">Guide</button>
-      <button id="reset" type="button">Reset</button>
-      <details id="textures" hidden>
-        <summary>Texture</summary>
-        <div id="texture-menu" role="group" aria-label="Textures"></div>
-      </details>
-    </div>
-    <button id="visit-room" class="quiet-button" type="button">
-      Clay Room
-    </button>
+  <body class="welcoming">
+    <div class="meadow" aria-hidden="true"></div>
+    <header>
+      <h1><img src="studio-art/mark.svg" alt="" />Living Clay</h1>
+      <div id="studio-controls" class="controls">
+        <button id="help" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 2.7v.1" /></svg
+          >Guide
+        </button>
+        <button id="reset" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg
+          >Reset
+        </button>
+        <details id="textures" hidden>
+          <summary>
+            Texture<svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 10 6 6 6-6" />
+            </svg>
+          </summary>
+          <div id="texture-menu" role="group" aria-label="Textures"></div>
+        </details>
+      </div>
+      <div class="utilities">
+        <button
+          id="music-toggle"
+          type="button"
+          aria-pressed="true"
+          title="Music"
+        >
+          Music on
+        </button>
+        <button
+          id="touch-sound"
+          type="button"
+          aria-pressed="true"
+          title="Touch sounds"
+        >
+          Touch sounds on
+        </button>
+        <button id="visit-room" class="quiet-button" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 10 12 3l9 7v9q0 2-2 2h-4v-5a3 3 0 0 0-6 0v5H5q-2 0-2-2Z"
+            /></svg
+          >Clay Room
+        </button>
+      </div>
+    </header>
     <p class="note" id="status" role="status">
       Pinch an edge or drag it with your mouse.
     </p>
-    <main id="studio">
+    <main id="studio" class="is-learning">
       <div class="studio-history" role="group" aria-label="Sculpting history">
         <button id="undo" type="button" title="Undo" aria-label="Undo" disabled>
-          ↶
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5 3 11l6 6M4 11h10q7 0 7 8" />
+          </svg>
         </button>
         <button id="redo" type="button" title="Redo" aria-label="Redo" disabled>
-          ↷
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5l6 6-6 6m5-6H10q-7 0-7 8" />
+          </svg>
         </button>
+      </div>
+      <div id="feel" hidden>
+        <span></span>
+        <div><i></i></div>
       </div>
       <div id="pottery-actions">
         <button id="finish" type="button" disabled>Glaze</button>
       </div>
       <div id="glaze-tools" hidden>
-        <div
-          id="glaze-palette"
-          role="group"
-          aria-label="Glaze colors"
-        ></div>
+        <div id="glaze-palette" role="group" aria-label="Glaze colors"></div>
         <span id="glaze-hand-cursor" aria-hidden="true" hidden></span>
-        <input id="glaze-intensity" type="range" min="0" max="100" value="65" aria-label="Glaze intensity" />
+        <input
+          id="glaze-intensity"
+          type="range"
+          min="0"
+          max="100"
+          value="65"
+          aria-label="Glaze intensity"
+        />
       </div>
       <section
         id="throw-guide"
@@ -58,15 +121,24 @@
           <button id="throw-cancel" type="button">Cancel</button>
         </div>
       </section>
-      <section id="lesson" class="lesson" aria-labelledby="lesson-title" hidden>
+      <section
+        id="lesson"
+        class="lesson lesson-welcome"
+        aria-labelledby="lesson-title"
+      >
+        <img id="friends" src="studio-art/friends.svg" alt="" />
         <div aria-live="polite">
-          <h2 id="lesson-title"></h2>
-          <p id="lesson-instruction"></p>
+          <h2 id="lesson-title">Hi, new friend!</h2>
+          <p id="lesson-instruction">
+            Shape a little friend with your hands or mouse.
+          </p>
           <p id="lesson-progress"></p>
         </div>
         <div class="lesson-actions">
-          <button id="lesson-next" type="button"></button>
-          <button id="lesson-skip" type="button">Skip tutorial</button>
+          <button id="lesson-next" type="button" disabled>
+            Start tutorial
+          </button>
+          <button id="lesson-skip" type="button" disabled>Skip tutorial</button>
         </div>
       </section>
     </main>
@@ -107,17 +179,11 @@
         </div>
       </form>
     </dialog>
-    <button id="music-toggle" type="button" aria-pressed="true">
-      Music on
-    </button>
-    <button id="touch-sound" type="button" aria-pressed="true">
-      Touch sounds on
-    </button>
     <span id="clay-speech" class="sr-only" aria-live="polite"></span>
     <audio id="studio-music" src="studio-loop.wav" loop preload="none"></audio>
-    <script src="finishes.js?v=audio-default-1"></script>
-    <script src="interaction.js?v=audio-default-1"></script>
-    <script src="room.js?v=room-join-1"></script>
-    <script src="sketch.js?v=room-join-1"></script>
+    <script defer src="finishes.js?v=audio-default-1"></script>
+    <script defer src="interaction.js?v=meadow-1"></script>
+    <script defer src="room.js?v=meadow-1"></script>
+    <script defer src="sketch.js?v=meadow-1"></script>
   </body>
 </html>

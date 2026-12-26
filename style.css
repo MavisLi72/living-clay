@@ -1,30 +1,194 @@
+@font-face {
+  font-family: Fraunces;
+  src: url(studio-art/fraunces.woff2);
+  font-weight: 750;
+  font-display: swap;
+}
+@font-face {
+  font-family: Nunito;
+  src: url(studio-art/nunito.woff2);
+  font-weight: 600 800;
+  font-display: swap;
+}
+:root {
+  --ink: #503728;
+  --sage: #435f48;
+  --paper: #fffbef;
+  --lift: 0 3px 0 #7d4c2521, 0 4px 14px #76401b0a;
+  --display: 750 1em/1.08 Fraunces, Georgia, serif;
+}
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: #f4efe5;
-  color: #665748;
-  font-family: Georgia, serif;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: #f2e1c9;
+  color: var(--ink);
+  font:
+    600 16px/1.4 Nunito,
+    Arial,
+    sans-serif;
   text-align: center;
-  padding: 20px 12px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+}
+.meadow,
+body::after {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.meadow {
+  z-index: -1;
+  background: url(studio-art/meadow.svg) center/100% 100% no-repeat;
+  opacity: 0.29;
+}
+.welcoming .meadow {
+  opacity: 1;
+}
+body::after {
+  content: "";
+  background: url(studio-art/grain.svg);
+  opacity: 0.15;
+  mix-blend-mode: multiply;
+  z-index: 5;
 }
 header {
-  margin: 8px auto 15px;
+  width: 100%;
+  padding: clamp(15px, 3vh, 34px) clamp(20px, 4vw, 84px) 10px;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  z-index: 4;
+}
+h1,
+h2 {
+  font: var(--display);
+  letter-spacing: -0.024em;
+  margin: 0;
 }
 h1 {
-  font-size: clamp(34px, 5vw, 54px);
-  font-weight: normal;
-  margin: 7px 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: clamp(26px, 2.6vw, 40px);
+}
+h1 img {
+  width: 1.27em;
+}
+button,
+#textures summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font:
+    800 16px/1.25 Nunito,
+    Arial,
+    sans-serif;
+  color: var(--ink);
+  border: 1px solid #a7744626;
+  border-radius: 100px;
+  background: var(--paper);
+  padding: 12px 21px;
+  box-shadow: var(--lift);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    translate 0.15s;
+}
+button svg,
+summary svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #ae5a36;
+  outline-offset: 4px;
+}
+button:enabled:hover,
+#textures summary:hover {
+  background-color: white;
+}
+button:enabled:active,
+summary:active {
+  translate: 0 2px;
+  box-shadow: none;
+}
+.controls,
+.utilities,
+.lesson-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+.controls {
+  flex-wrap: wrap;
+}
+#studio-controls {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#visit-room {
+  background: var(--sage);
+  color: white;
+  box-shadow: 0 3px 0 #334c38;
+}
+#visit-room:hover,
+#lesson-next:hover {
+  background: #35543d;
+}
+#music-toggle,
+#touch-sound {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  font-size: 0;
+  background: var(--paper) url(studio-art/music.svg) center/22px no-repeat;
+}
+#touch-sound {
+  background-image: url(studio-art/sound.svg);
+}
+.utilities [aria-pressed="false"]::after {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 2px;
+  background: #ac553e;
+  transform: rotate(45deg);
+  box-shadow: 0 1px 0 white;
+}
+#status {
+  margin: 12px auto 0;
+  width: min(94%, 640px);
+  font-size: 15px;
+  min-height: 24px;
 }
 #studio {
   position: relative;
-  max-width: 900px;
+  width: min(100%, calc((100svh - 135px) * 1.4516), 1080px);
+  min-width: min(620px, 100%);
   margin: auto;
-  overflow: hidden;
-  border: 1px solid #d8cbb8;
-  border-radius: 20px;
-  background: #e8ddcc;
 }
 canvas {
   display: block;
@@ -32,143 +196,233 @@ canvas {
   height: auto !important;
   touch-action: none;
 }
-.controls {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin: 8px auto;
+#studio > canvas {
+  width: 100% !important;
 }
-button {
-  font:
-    14px Georgia,
-    serif;
-  padding: 10px 16px;
-  background: #e9dfcf;
-  color: #665748;
-  border: 1px solid #c8b9a4;
-  border-radius: 9px;
-  cursor: pointer;
-}
-button:hover {
-  background: #dcd0bb;
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.note {
-  font:
-    12px Arial,
-    sans-serif;
-  max-width: 900px;
-  margin: 8px auto 12px;
-  color: #756957;
-}
-
-.lesson {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(490px, calc(100% - 100px));
-  padding: 11px 14px;
-  border: 1px solid #d8cbb8;
-  border-radius: 14px;
-  background: #fbf6ed;
-}
-.lesson h2 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: normal;
-}
-.lesson p {
-  margin: 5px 0 9px;
-}
-.lesson-actions {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.lesson-actions button {
-  padding: 7px 12px;
-}
-#lesson-skip {
-  background: transparent;
-  border-color: transparent;
-  text-decoration: underline;
-}
-
-.lesson-welcome {
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(420px, calc(100% - 36px));
-  padding: 20px;
-  box-shadow: 0 8px 28px #66574829;
-}
-.studio-history {
-  position: absolute;
-  z-index: 1;
-  top: 42%;
-  left: 10px;
-  display: grid;
-  gap: 6px;
-}
-.studio-history button {
-  padding: 3px 9px;
-  font:
-    23px/1.15 system-ui,
-    sans-serif;
-}
-#pottery-actions {
-  display: flex;
-  align-items: end;
-  gap: 6px;
-  position: absolute;
-  z-index: 1;
-  right: 10px;
-  bottom: 10px;
-}
-@media (max-width: 600px) {
-  .lesson:not(.lesson-welcome) {
-    width: calc(100% - 68px);
-    padding: 6px 8px;
-  }
-  .lesson:not(.lesson-welcome) h2 {
-    font-size: 16px;
-  }
-  .lesson:not(.lesson-welcome) p {
-    font-size: 12px;
-    margin: 3px 0 5px;
-  }
-  .lesson-actions button,
-  #finish {
-    padding: 5px 8px;
-    font-size: 12px;
-  }
-  .studio-history {
-    left: 4px;
-    gap: 4px;
-  }
-  .studio-history button {
-    font-size: 17px;
-    padding: 2px 5px;
-  }
-  #pottery-actions {
-    bottom: 5px;
-    right: 5px;
-  }
-}
-
+#friends,
+.welcoming #studio-controls,
+.welcoming #status,
+.welcoming #feel,
 .is-learning .studio-history,
 .is-learning #pottery-actions,
 [hidden] {
   display: none !important;
 }
-
+.welcoming #studio > canvas {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 100% !important;
+  height: 100% !important;
+}
+.welcoming #studio {
+  width: 100%;
+  min-width: 0;
+  margin: auto;
+  padding: 12px 12px clamp(48px, 10svh, 125px);
+}
+.welcoming #friends {
+  display: block !important;
+  width: min(90vw, 58svh, 560px);
+  margin: auto;
+}
+.lesson h2 {
+  font-size: clamp(23px, 3vw, 34px);
+}
+.lesson p {
+  margin: 5px 0 10px;
+}
+.lesson-welcome h2 {
+  margin-top: 8px;
+  font-size: clamp(42px, min(7vw, 8.7svh), 100px);
+}
+.lesson-welcome p {
+  margin: 12px auto 26px;
+  font-size: clamp(16px, 1.55vw, 24px);
+  max-width: 96%;
+  color: #6c4c37;
+}
+#lesson-next,
+#throw-cancel,
+.primary-button {
+  color: #fffdf3;
+  background: var(--sage);
+  box-shadow: 0 4px 0 #314935;
+}
+.lesson-welcome .lesson-actions {
+  gap: 16px;
+}
+.lesson-welcome button {
+  padding: 16px 28px;
+  font-size: 18px;
+}
+#lesson-next::after,
+#finish:not([data-stage="kiln"])::after {
+  content: "";
+  width: 19px;
+  height: 19px;
+  background: center/contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h17m-7-7 7 7-7 7'/%3E%3C/svg%3E");
+}
+#lesson-skip {
+  box-shadow: 0 4px 0 #d2bc93;
+}
+.lesson:not(.lesson-welcome) {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(96%, 620px);
+}
+.lesson:not(.lesson-welcome) p {
+  margin: 4px 0;
+}
+.lesson:not(.lesson-welcome) button {
+  padding: 8px 23px;
+  font-size: 15px;
+}
+#lesson-progress {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+}
+body:has(.is-learning) #status {
+  visibility: hidden;
+}
+.studio-history,
+#pottery-actions,
+#feel {
+  position: absolute;
+  z-index: 1;
+  bottom: 6%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.studio-history {
+  left: 4%;
+}
+.studio-history button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+#pottery-actions {
+  right: 4%;
+}
+#feel {
+  left: 50%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  padding: 7px 0;
+  font-weight: 800;
+  font-size: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#feel div {
+  height: 9px;
+  width: clamp(140px, 24vw, 290px);
+  background: #fffbef;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px #81582322 inset;
+  overflow: hidden;
+}
+#feel i {
+  display: block;
+  background: var(--sage);
+  height: 100%;
+  border-radius: 10px;
+}
+#textures {
+  position: relative;
+}
+#textures summary {
+  list-style: none;
+}
+#textures summary::-webkit-details-marker {
+  display: none;
+}
+#textures[open] summary svg {
+  transform: rotate(180deg);
+}
+#texture-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--paper);
+  padding: 12px;
+  border-radius: 22px;
+  box-shadow: 0 7px 25px #51341d26;
+}
+#texture-menu button {
+  border: 0;
+  box-shadow: none;
+  padding: 10px 14px;
+  justify-content: start;
+  font-size: 15px;
+}
+#texture-menu button::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--sample, #bf815c) center/cover;
+  box-shadow: inset 0 -3px 5px #5e351729;
+}
+#texture-menu button:nth-child(2) {
+  --sample: #edba74;
+}
+#texture-menu button:nth-child(3) {
+  --sample: #f5d854;
+}
+#texture-menu button:nth-child(4) {
+  --sample: #b0ced0;
+}
+#texture-menu button:nth-child(5) {
+  --sample: #926044;
+}
+#texture-menu button:nth-child(6) {
+  --sample: url(water-surface.png);
+}
+#texture-menu button:nth-child(7) {
+  --sample: url(cloud-surface.png);
+}
+#texture-menu button:nth-child(8) {
+  --sample: #f087aa;
+}
+#texture-menu button:hover,
+#texture-menu button[aria-pressed="true"] {
+  background: #eddfc8;
+}
+#final-clay-actions {
+  margin: 0 auto 4svh;
+  padding: 0 12px;
+}
+#studio:has(~ #final-clay-actions:not([hidden])) {
+  width: min(100%, calc((100svh - 205px) * 1.45), 1000px);
+}
+.room-clay,
+#glaze-palette button {
+  box-shadow: none;
+}
+.room-clay {
+  flex-direction: column;
+}
+#join-room .controls {
+  justify-content: start;
+}
+#room-title,
+#join-title {
+  font-weight: 750;
+}
 #glaze-tools {
   position: absolute;
   z-index: 1;
@@ -188,7 +442,7 @@ button:disabled {
   box-shadow: 0 4px 12px #624d3824;
 }
 #glaze-palette::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 36%;
   border-radius: 50%;
@@ -204,65 +458,9 @@ button:disabled {
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
-#glaze-palette button[aria-pressed='true'] {
+#glaze-palette button[aria-pressed="true"] {
   outline: 2px solid #473a30;
   outline-offset: 2px;
-}
-
-#textures {
-  position: relative;
-  z-index: 3;
-}
-#textures summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 10px 13px;
-  border: 1px solid #c8b9a4;
-  border-radius: 9px;
-  background: #f8f1e5;
-  font-size: 14px;
-}
-#textures summary::-webkit-details-marker {
-  display: none;
-}
-#texture-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(72px, 1fr));
-  padding: 6px;
-  gap: 3px;
-  background: #fbf6ed;
-  border: 1px solid #d8cbb8;
-  border-radius: 11px;
-  box-shadow: 0 5px 20px #48362424;
-}
-#texture-menu button {
-  padding: 6px 7px;
-  background: transparent;
-  border-color: transparent;
-}
-#texture-menu button:hover,
-#texture-menu button[aria-pressed='true'] {
-  background: #e6ddcf;
-}
-#music-toggle,
-#touch-sound {
-  margin: 9px auto 0;
-  padding: 5px 10px;
-  background: transparent;
-  font-size: 12px;
-}
-#music-toggle[aria-pressed='true'],
-#touch-sound[aria-pressed='true'] {
-  background: #e3ebdf;
-}
-@media (max-width: 600px) {
-  #textures summary {
-    padding: 5px 8px;
-    font-size: 12px;
-  }
 }
 
 .sr-only {
@@ -276,18 +474,6 @@ button:disabled {
   display: none;
 }
 
-.quiet-button {
-  padding: 5px 11px;
-  background: transparent;
-}
-.primary-button {
-  background: #3f5c50;
-  color: #fff9ec;
-  border-color: #3f5c50;
-}
-.primary-button:hover {
-  background: #334f44;
-}
 #living-room,
 #join-room {
   max-width: calc(100% - 20px);
@@ -483,7 +669,7 @@ dialog::backdrop {
   }
 }
 
-#finish:is([data-stage='shape'], [data-stage='glaze']) {
+#finish:is([data-stage="shape"], [data-stage="glaze"]) {
   min-height: 48px;
   min-width: 106px;
   padding: 9px 17px;
@@ -492,7 +678,7 @@ dialog::backdrop {
   border-color: #6a4332;
   color: #fff9ed;
 }
-#finish:is([data-stage='shape'], [data-stage='glaze']):enabled:hover {
+#finish:is([data-stage="shape"], [data-stage="glaze"]):enabled:hover {
   background: #694433;
 }
 #finish.idle-hint {
@@ -540,4 +726,216 @@ dialog::backdrop {
 }
 #hand-control-pointer.over-control {
   background: #b98063c9;
+}
+#finish:is([data-stage="shape"], [data-stage="glaze"]) {
+  background: #ae5032;
+  border-color: transparent;
+  box-shadow: 0 4px 0 #8a3e27;
+  padding: 13px 25px;
+  font-size: 19px;
+}
+#living-room .room-clay {
+  display: grid;
+}
+@media (max-width: 1000px) {
+  header {
+    flex-wrap: wrap;
+    padding-inline: 18px;
+  }
+  #studio-controls {
+    position: relative;
+    order: 3;
+    width: 100%;
+    left: auto;
+    transform: none;
+    margin-top: 5px;
+  }
+  #studio {
+    width: min(100%, calc((100svh - 200px) * 1.45));
+  }
+}
+@media (max-width: 680px) {
+  header {
+    padding: 14px 12px;
+    gap: 7px;
+  }
+  h1 {
+    font-size: clamp(19px, 5.9vw, 29px);
+    gap: 5px;
+  }
+  .utilities,
+  .controls {
+    gap: 6px;
+  }
+  #touch-sound,
+  #music-toggle {
+    height: 36px;
+    width: 36px;
+    background-size: 18px;
+  }
+  #visit-room {
+    padding: 9px 11px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  #visit-room svg {
+    width: 16px;
+    height: 16px;
+  }
+  #studio-controls button,
+  #textures summary {
+    font-size: 14px;
+    padding: 9px 13px;
+    gap: 4px;
+  }
+  .welcoming #friends {
+    width: min(95%, 400px);
+  }
+  .meadow {
+    background-image: url(studio-art/hills-small.svg);
+    background-size: cover;
+    background-position: center bottom;
+  }
+  .welcoming #studio {
+    padding-bottom: 12svh;
+  }
+  .lesson-welcome button {
+    padding: 14px 19px;
+    font-size: 16px;
+  }
+  .lesson-welcome .lesson-actions {
+    gap: 10px;
+  }
+  .lesson-welcome p {
+    max-width: 290px;
+    font-size: 17px;
+  }
+  #studio {
+    width: 100%;
+    min-width: 0;
+  }
+  #status {
+    font-size: 14px;
+    margin-top: 4px;
+    min-height: 40px;
+  }
+  body:not(.welcoming) #studio {
+    padding-bottom: 76px;
+  }
+  .lesson:not(.lesson-welcome) {
+    top: auto;
+    bottom: calc(100% + 8px);
+    font-size: 14px;
+  }
+  body:not(.welcoming) #studio.is-learning,
+  #studio:has(#throw-guide:not([hidden])) {
+    margin-top: max(90px, calc((100svh - 69vw - 175px) / 2));
+  }
+  #lesson-progress {
+    top: auto;
+    bottom: 0;
+    left: 24%;
+  }
+  #glaze-tools {
+    width: 130px;
+    top: auto;
+    bottom: calc(100% - 16px);
+    left: calc(50% - 65px);
+  }
+  #studio[data-stage="glaze"]:not(.is-learning) {
+    margin-top: max(174px, calc((100svh - 69vw - 154px) / 2));
+  }
+  .studio-history,
+  #pottery-actions {
+    bottom: 22px;
+  }
+  .studio-history button {
+    height: 42px;
+    width: 42px;
+  }
+  #feel {
+    bottom: 82px;
+    font-size: 14px;
+  }
+  #finish:is([data-stage="shape"], [data-stage="glaze"]) {
+    font-size: 16px;
+    padding: 11px 19px;
+  }
+  #final-clay-actions {
+    flex-direction: column;
+  }
+  #final-clay-actions button {
+    width: 230px;
+  }
+  .room-actions button,
+  #join-room button {
+    padding: 9px 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 380px) {
+  #visit-room svg,
+  #studio-controls button svg {
+    display: none;
+  }
+  .lesson-welcome button {
+    padding: 12px;
+    font-size: 14px;
+  }
+}
+@media (max-height: 620px) {
+  .welcoming #friends {
+    width: min(50svh, 320px);
+  }
+  .welcoming #studio {
+    padding-bottom: 26px;
+  }
+  .lesson-welcome p {
+    margin: 6px auto 12px;
+  }
+  .lesson-welcome button {
+    padding: 10px 19px;
+  }
+}
+
+@media (min-width: 681px) and (max-height: 790px) {
+  .lesson:not(.lesson-welcome) {
+    top: -20px;
+  }
+  #lesson-progress {
+    top: auto;
+    bottom: 3px;
+    left: 36%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #friends {
+    animation: float-friends 5s ease-in-out infinite;
+  }
+  @keyframes float-friends {
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+}
+body:has(#throw-guide:not([hidden])) #glaze-tools {
+  display: none;
+}
+body:has(#throw-guide:not([hidden])) #status {
+  visibility: hidden;
+}
+#texture-menu button:active,
+.room-clay:active {
+  translate: none;
+}
+#join-room .primary-button:hover,
+#throw-cancel:hover {
+  background-color: #354e3b;
+}
+#join-title,
+#living-room #room-title {
+  font-weight: 750;
+}
+#studio-controls[hidden] + .utilities {
+  margin-left: auto;
 }

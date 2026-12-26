@@ -38,7 +38,7 @@ const tutorial = {
   welcome: {
     title: 'Hi, new friend!',
     instruction:
-      'Follow the hand or use your mouse. By the way, Texture changes my surface and Reset gives you a fresh start.',
+      'Shape a little friend with your hands or mouse.',
     button: 'Start tutorial',
     next: 'pinch',
   },
@@ -117,12 +117,24 @@ function setup() {
   handLayer.height = height;
   setupGlazes();
   setupTextureMenu();
+  const textures = document.getElementById('textures');
+  document.addEventListener('click', (event) => {
+    if (!textures.contains(event.target)) textures.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && textures.open) {
+      textures.open = false;
+      textures.querySelector('summary').focus();
+    }
+  });
   setupStudioMusic();
   setupTouchSounds();
   setupRoom();
   resetClay();
   const saved = readFinishedClay();
   if (saved && saved.restarted !== true) {
+    document.body.classList.remove('welcoming');
+    document.getElementById('lesson').hidden = true;
     restoreClay(saved);
     finished = true;
     setStatus('Finished and saved in this browser.');
@@ -146,6 +158,8 @@ function setup() {
       showLesson('welcome');
     }
   };
+  document.getElementById('lesson-next').disabled = false;
+  document.getElementById('lesson-skip').disabled = false;
   document.getElementById('lesson-next').onclick = () => {
     if (lesson) showLesson(tutorial[lesson].next);
   };
@@ -166,6 +180,7 @@ function setStatus(message) {
 function showLesson(step, praise = '') {
   const wasPracticing = Boolean(lesson);
   lesson = step;
+  document.body.classList.toggle('welcoming', step === 'welcome');
   if (!step && wasPracticing) {
     if (clayBeforePractice) restoreClay(clayBeforePractice);
     else resetClay();
@@ -190,7 +205,6 @@ function showLesson(step, praise = '') {
   document.getElementById('lesson-instruction').textContent = card.instruction;
   document.getElementById('lesson-next').textContent = card.button;
   document.getElementById('lesson-skip').hidden = step !== 'welcome';
-  if (step === 'welcome') document.getElementById('lesson-next').focus();
 }
 function practiceLesson(action, movement, stroke) {
   if (lesson === action)
@@ -467,7 +481,7 @@ function updatePotteryIdle() {
 
 function draw() {
   updatePotteryIdle();
-  background('#e8ddcc');
+  clear();
   if (
     cameraOn &&
     millis() - lastDetection > DETECTION_TIMEOUT &&
@@ -477,6 +491,7 @@ function draw() {
     if (!finished && !document.querySelector('dialog[open]'))
       setStatus('Show your hands to the camera.');
   }
+  if (lesson === 'welcome') return;
   updateFiring();
   updateToss();
   updateMoisture();
@@ -818,7 +833,7 @@ function trackHandControls() {
   }
   const surface = modal || document.body;
   if (handControlPointer.parentElement !== surface) surface.append(handControlPointer);
-  handControlPointer.hidden = !target && !modal && !finished &&
+  handControlPointer.hidden = lesson !== 'welcome' && !target && !modal && !finished &&
     aim.x >= canvasBox.left && aim.x <= canvasBox.right &&
     aim.y >= canvasBox.top && aim.y <= canvasBox.bottom;
   handControlPointer.style.left = aim.x + 'px';
@@ -1364,57 +1379,18 @@ function drawGestureHint() {
     alpha,
   );
 }
+// Keep the meter readable when the canvas scales down on phones.
 function drawInterface() {
-  push();
-  noStroke();
-  fill('#f4efe5');
-  rect(0, height - 112, width, 112);
-  fill('#665748');
-  textFont('Georgia');
-  textAlign(CENTER, CENTER);
-  if (potteryStage === 'fired') {
-    pop();
-    return;
-  }
-  if (potteryStage !== 'shape') {
-    const instruction = {
-      glaze: 'Pinch a color, then paint with one finger.',
-      kiln: 'Pinch the clay and drag it to the kiln.',
-      firing: 'The glaze is heating up.',
-    }[potteryStage];
-    textSize(18);
-    text(instruction, width / 2, height - 55);
-    pop();
-    return;
-  }
-  textSize(12);
-  text(
-    stages[dialogueLevel] + '  ·  Softness ' + Math.round(softness * 100) + '%',
-    width / 2,
-    height - 91,
-  );
-  fill('#d9cebc');
-  rect(width / 2 - 145, height - 75, 290, 6, 3);
-  fill('#8fa687');
-  rect(width / 2 - 145, height - 75, 290 * softness, 6, 3);
-  fill('#665748');
-  textSize(17);
-  text(
-    finished
-      ? firedColors
-        ? 'Fresh from the kiln.'
-        : 'All done. Nice work!'
-      : clayIsDry()
-        ? 'Dry · drag water onto the clay.'
-        : gestureHint() === 'pinch'
-          ? 'Pinch the edge and pull.'
-          : '',
-    110,
-    height - 61,
-    width - 220,
-    49,
-  );
-  pop();
+  const meter = document.getElementById('feel');
+  const visible = potteryStage === 'shape' && !finished && !lesson && !throwState;
+  if (meter.hidden === visible) meter.hidden = !visible;
+  if (!visible) return;
+  const amount = Math.round(softness * 100);
+  const line = clayIsDry() ? 'Dry · drag water onto the clay' :
+    stages[dialogueLevel] + '  ·  Softness ' + amount + '%';
+  if (meter.firstElementChild.textContent === line) return;
+  meter.firstElementChild.textContent = line;
+  meter.querySelector('i').style.width = amount + '%';
 }
 function pointerOnClay(x, y) {
   const outline = sampleOutline(points);
@@ -1668,6 +1644,7 @@ function updatePotteryControls() {
     Boolean(throwState) || potteryStage !== 'shape';
   const finish = document.getElementById('finish');
   finish.dataset.stage = potteryStage;
+  document.getElementById('studio').dataset.stage = potteryStage;
   finish.hidden = finished && potteryStage === 'fired';
   finish.disabled =
     Boolean(throwState) || Boolean(lesson) || potteryStage === 'firing';
